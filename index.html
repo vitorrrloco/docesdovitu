@@ -1313,7 +1313,7 @@ async function cleanOrphanSellerRequests(){
   toast(`${list.length} registro(s) removido(s) dos vendedores.`);
  }catch(e){console.error(e);toast("Não consegui limpar. Verifique as regras do Firebase (admin precisa poder apagar sellerRequests).")}
 }
-function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.4.0</small></div></div>`}
+function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.5.0</small></div></div>`}
 
 function reportsPage(){
  const [year,month]=financeMonthKey.split("-").map(Number);
@@ -3256,13 +3256,74 @@ function availableAnalysisMonths(){
  return [...months.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,d])=>({key,label:d.toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}));
 }
 function monthKeyDate(key){const [y,m]=String(key||"").split("-").map(Number);return Number.isFinite(y)&&Number.isFinite(m)?new Date(y,m-1,1):new Date(now().getFullYear(),now().getMonth(),1)}
+function anSellerOf(s){for(const sl of Object.values(SELLERS)){const cfg=(data.sellerSettings||[]).find(x=>x.id===sl.id)||{};if((s.sellerEmail||'').toLowerCase()===sl.email||String(s.sellerName||'').trim().toLowerCase()===sl.name.toLowerCase()||(cfg.sellerUid&&s.sellerUid===cfg.sellerUid))return sl}return null}
+function anStats(sales,payments){
+ const revenue=sales.reduce((a,s)=>a+numBR(s.total||0),0),cost=sales.reduce((a,s)=>a+saleCostAmount(s),0),profit=revenue-cost,count=sales.length;
+ const items=sales.reduce((a,s)=>a+(s.items||[]).reduce((x,i)=>x+numBR(i.qty||0),0),0),received=payments.reduce((a,p)=>a+numBR(p.amount||0),0);
+ let comm=0;sales.forEach(s=>{const sl=anSellerOf(s);if(!sl)return;const cfg=(data.sellerSettings||[]).find(x=>x.id===sl.id)||{};comm+=numBR(s.total||0)*numBR(cfg.commissionRate||20)/100});
+ return {revenue,cost,profit,net:profit-comm,count,items,ticket:count?revenue/count:0,received,comm};
+}
+function anDelta(cur,prev){
+ if(!prev&&!cur)return '<span class="an-d flat">— sem dados</span>';
+ if(!prev)return '<span class="an-d up">▲ novo</span>';
+ const p=Math.round((cur-prev)/Math.abs(prev)*1000)/10;
+ if(Math.abs(p)<0.05)return '<span class="an-d flat">＝ igual</span>';
+ const up=p>0;return `<span class="an-d ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(p).toLocaleString('pt-BR',{maximumFractionDigits:1})}%</span>`;
+}
+function anRange(kind,monthKey){
+ const n=now(),D=(y,m,d)=>new Date(y,m,d,0,0,0,0);
+ if(kind==='day'){const s=D(n.getFullYear(),n.getMonth(),n.getDate()),ps=D(n.getFullYear(),n.getMonth(),n.getDate()-1),el=n-s;return {cs:s,ce:n,ps,pe:new Date(Math.min(ps.getTime()+el,s.getTime())),pFullEnd:s,buckets:24,bucketOf:d=>d.getHours(),labels:['0h','6h','12h','18h','23h'],labelAt:[0,6,12,18,23],curLabel:'Hoje',prevLabel:'Ontem',note:'Hoje até agora, comparado com ontem até a mesma hora.',curIdx:n.getHours()}}
+ if(kind==='week'){const mon=(n.getDay()+6)%7,s=D(n.getFullYear(),n.getMonth(),n.getDate()-mon),ps=D(s.getFullYear(),s.getMonth(),s.getDate()-7);return {cs:s,ce:n,ps,pe:D(ps.getFullYear(),ps.getMonth(),ps.getDate()+mon+1),pFullEnd:s,buckets:7,bucketOf:d=>(d.getDay()+6)%7,labels:['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'],labelAt:[0,1,2,3,4,5,6],curLabel:'Esta semana',prevLabel:'Semana passada',note:'Esta semana até hoje, comparada com a semana passada até o mesmo dia.',curIdx:mon}}
+ const [y,m]=monthKey.split('-').map(Number),s=D(y,m-1,1),fullEnd=D(y,m,1),isCur=n>=s&&n<fullEnd,ce=isCur?n:fullEnd,ps=D(y,m-2,1),pFullEnd=s,cnt=isCur?n.getDate():new Date(y,m,0).getDate(),pe=new Date(Math.min(D(y,m-2,cnt+1).getTime(),pFullEnd.getTime())),days=new Date(y,m,0).getDate();
+ const pm=ps.toLocaleDateString('pt-BR',{month:'long'}),cm=s.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ return {cs:s,ce,ps,pe,pFullEnd,buckets:Math.max(days,new Date(y,m-1,0).getDate()),bucketOf:d=>d.getDate()-1,labels:['1','5','10','15','20','25','30'],labelAt:[0,4,9,14,19,24,29],curLabel:cm.charAt(0).toUpperCase()+cm.slice(1),prevLabel:pm.charAt(0).toUpperCase()+pm.slice(1),note:isCur?`${cm.charAt(0).toUpperCase()+cm.slice(1)} até o dia ${n.getDate()}, comparado com ${pm} até o dia ${Math.min(n.getDate(),new Date(y,m-1,0).getDate())}.`:`${cm.charAt(0).toUpperCase()+cm.slice(1)} inteiro, comparado com ${pm} inteiro.`,curIdx:isCur?n.getDate()-1:days-1,days}
+}
+function anCumulative(sales,start,end,R,limitIdx){
+ const arr=new Array(R.buckets).fill(0);sales.forEach(s=>{const d=dt(s.createdAt);if(d&&d>=start&&d<end){const i=R.bucketOf(d);if(i>=0&&i<arr.length)arr[i]+=numBR(s.total||0)}});
+ let acc=0;return arr.map((v,i)=>{acc+=v;return i<=limitIdx?acc:null});
+}
+function anChart(R,allSales){
+ const curPts=anCumulative(allSales,R.cs,R.ce,R,R.curIdx),prevPts=anCumulative(allSales,R.ps,R.pFullEnd,R,R.buckets-1);
+ const nB=R.buckets,max=Math.max(1,...curPts.filter(v=>v!=null),...prevPts.filter(v=>v!=null)),W=600,H=180,px=8,py=10;
+ const X=i=>px+i*(W-2*px)/Math.max(nB-1,1),Y=v=>H-py-(v/max)*(H-2*py);
+ const line=pts=>pts.map((v,i)=>v==null?null:`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(' ');
+ const lastCur=curPts.reduce((a,v,i)=>v!=null?i:a,-1);
+ return `<div class="an-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Acumulado de vendas"><line x1="0" y1="${H-py}" x2="${W}" y2="${H-py}" class="an-axis"/><polyline class="an-line prev" points="${line(prevPts)}"/><polyline class="an-line cur" points="${line(curPts)}"/></svg>${lastCur>=0?`<i class="an-dot" style="left:${(X(lastCur)/W*100).toFixed(2)}%;top:${(Y(curPts[lastCur])/H*100).toFixed(2)}%"></i>`:''}</div><div class="an-xl">${R.labels.map(l=>`<span>${l}</span>`).join('')}</div><div class="an-legend"><span><i class="cur"></i>${esc(R.curLabel)}</span><span><i class="prev"></i>${esc(R.prevLabel)}</span></div>`;
+}
+function anTop(cs,ps,keyFn,nameFn,limit){
+ const agg=list=>{const m=new Map();list.forEach(s=>(s.items||[]).forEach(i=>{const k=keyFn(s,i);if(k==null)return;const q=numBR(i.qty||0),rev=q*numBR(i.price||0),o=m.get(k)||{name:nameFn(s,i),qty:0,rev:0};o.qty+=q;o.rev+=rev;m.set(k,o)}));return m};
+ const c=agg(cs),p=agg(ps);return [...c.entries()].sort((a,b)=>b[1].rev-a[1].rev).slice(0,limit).map(([k,v])=>({...v,prev:p.get(k)?.rev||0}));
+}
 function openAnalysis(){
- const periods={hour:"Hoje por horário",day:"Últimos 7 dias",week:"Últimas 8 semanas",month:"Análise mensal"};
- const opts=availableAnalysisMonths(),cur=`${now().getFullYear()}-${String(now().getMonth()+1).padStart(2,"0")}`,selected=opts.some(o=>o.key===cur)?cur:(opts[opts.length-1]?.key||cur);
- openModal("Análise de vendas",`<div class="tabs" id="analysisTabs"><button class="active" data-a="hour">Horário</button><button data-a="day">Dia</button><button data-a="week">Semana</button><button data-a="month">Mês</button></div><div id="analysisContent"></div>`);
- let selectedAnalysisMonth=selected;
- const renderA=kind=>{document.querySelectorAll("#analysisTabs button").forEach(b=>b.classList.toggle("active",b.dataset.a===kind));const key=kind==="month"?selectedAnalysisMonth:selected;$("analysisContent").innerHTML=analysisHtml(kind,periods,key);bindChartTooltip();if(kind==="month"){const sel=$("analysisMonthSelect");if(sel)sel.onchange=()=>{selectedAnalysisMonth=sel.value;renderA("month")}}};
- document.querySelectorAll("#analysisTabs button").forEach(b=>b.onclick=()=>renderA(b.dataset.a));renderA("hour");
+ const n=now(),curKey=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
+ let kind='month',monthKey=curKey;
+ openModal('📈 Análise de vendas',`<div class="an"><div class="sv-tabs" id="anTabs"><button type="button" data-an="month" class="on">Mês</button><button type="button" data-an="week">Semana</button><button type="button" data-an="day">Hoje</button></div><div id="anBody"></div></div>`);
+ const paint=()=>{
+  document.querySelectorAll('#anTabs button').forEach(b=>b.classList.toggle('on',b.dataset.an===kind));
+  const R=anRange(kind,monthKey),all=(data.sales||[]).filter(s=>s.status!=='rejected'&&s.status!=='cancelled'),pays=data.payments||[];
+  const inR=(list,st,en)=>list.filter(x=>{const d=dt(x.createdAt);return d&&d>=st&&d<en});
+  const cs=inR(all,R.cs,R.ce),ps=inR(all,R.ps,R.pe),cp=inR(pays,R.cs,R.ce),pp=inR(pays,R.ps,R.pe);
+  const C=anStats(cs,cp),P=anStats(ps,pp);
+  const [yy,mm]=monthKey.split('-').map(Number),shift=k=>{const d=new Date(yy,mm-1+k,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`};
+  const nav=kind==='month'?`<div class="sv-month"><button type="button" data-an-month="${shift(-1)}" aria-label="Mês anterior">‹</button><b>${esc(R.curLabel)}</b><button type="button" data-an-month="${shift(1)}" aria-label="Próximo mês" ${monthKey>=curKey?'disabled':''}>›</button></div>`:'';
+  const kpi=(label,c,p,fmt)=>`<div class="an-kpi"><small>${label}</small><b class="private-number">${fmt(c)}</b>${anDelta(c,p)}<em>${esc(R.prevLabel)}: <span class="private-number">${fmt(p)}</span></em></div>`;
+  const int=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  const bySeller=[{id:'admin',name:'Você'},...Object.values(SELLERS)].map(sl=>{const f=list=>list.filter(s=>{const x=anSellerOf(s);return sl.id==='admin'?!x:x&&x.id===sl.id});const c=f(cs),p=f(ps);return {name:sl.name,rev:c.reduce((a,s)=>a+numBR(s.total||0),0),prev:p.reduce((a,s)=>a+numBR(s.total||0),0),count:c.length}}).filter(x=>x.rev>0||x.prev>0);
+  const row=(name,sub,val,cur,prev)=>`<div class="an-row"><div><b>${esc(name)}</b><small>${sub}</small></div><div class="an-row-r"><b class="private-number">${money(val)}</b>${anDelta(cur,prev)}</div></div>`;
+  const prods=anTop(cs,ps,(s,i)=>i.productId||i.name||'?',(s,i)=>i.name||'Produto',5);
+  const clientOf=s=>s.clientId||s.clientName||null,cliAgg=list=>{const m=new Map();list.forEach(s=>{const k=clientOf(s);if(!k)return;const o=m.get(k)||{name:s.clientName||'Cliente',rev:0,count:0};o.rev+=numBR(s.total||0);o.count++;m.set(k,o)});return m};
+  const cc=cliAgg(cs),pc=cliAgg(ps),clients=[...cc.entries()].sort((a,b)=>b[1].rev-a[1].rev).slice(0,5).map(([k,v])=>({...v,prev:pc.get(k)?.rev||0}));
+  $('anBody').innerHTML=`${nav}
+  <div class="sv-hero an-hero"><small>Total vendido · ${esc(R.curLabel)}</small><strong class="private-number">${money(C.revenue)}</strong><div class="an-herod">${anDelta(C.revenue,P.revenue)}<span>${esc(R.prevLabel)}: <b class="private-number">${money(P.revenue)}</b></span></div>${anChart(R,all)}<p class="an-note">${esc(R.note)}</p></div>
+  <div class="an-grid">${kpi('Lucro bruto',C.profit,P.profit,money)}${kpi('Lucro após comissão',C.net,P.net,money)}${kpi('Vendas',C.count,P.count,int)}${kpi('Ticket médio',C.ticket,P.ticket,money)}${kpi('Recebido',C.received,P.received,money)}${kpi('Itens vendidos',C.items,P.items,int)}</div>
+  ${bySeller.length>1?`<section class="sv-card"><h4>Por vendedor</h4>${bySeller.map(x=>row(x.name,`${x.count} venda${x.count===1?'':'s'}`,x.rev,x.rev,x.prev)).join('')}</section>`:''}
+  <section class="sv-card"><h4>Produtos que mais vendem</h4>${prods.map((x,i)=>row(`${i+1}. ${x.name}`,`${int(x.qty)} un.`,x.rev,x.rev,x.prev)).join('')||'<div class="sv-empty">Sem vendas neste período.</div>'}</section>
+  <section class="sv-card"><h4>Melhores clientes</h4>${clients.map((x,i)=>row(`${i+1}. ${x.name}`,`${x.count} compra${x.count===1?'':'s'}`,x.rev,x.rev,x.prev)).join('')||'<div class="sv-empty">Sem vendas neste período.</div>'}</section>
+  <p class="an-foot">Verde ▲ = melhor que o período anterior · Vermelho ▼ = pior. Comparação feita até o mesmo ponto, para ser justa.</p>`;
+  document.querySelectorAll('[data-an-month]').forEach(b=>b.onclick=()=>{if(b.disabled)return;monthKey=b.dataset.anMonth;paint()});
+ };
+ document.querySelectorAll('#anTabs button').forEach(b=>b.onclick=()=>{kind=b.dataset.an;paint()});
+ paint();
 }
 function saleValueInRange(start,end){return data.sales.filter(s=>{const d=dt(s.createdAt);return d&&d>=start&&d<end}).reduce((a,s)=>a+numBR(s.total||0),0)}
 
@@ -4216,7 +4277,7 @@ body.theme-dark .nav{background:#000!important;border-top:1px solid #2a2207!impo
 
 </style>
 <style id="GB_SELLER_V42">
-/* ===== V4.4.0 · Painel do vendedor (limpo, igual ao do admin) ===== */
+/* ===== V4.5.0 · Painel do vendedor (limpo, igual ao do admin) ===== */
 .seller-shell{padding-bottom:20px}
 .seller-shell .head{margin:2px 2px 14px}
 .gb-gold{color:#f2b22e!important}
@@ -4305,4 +4366,10 @@ body.theme-dark .nav{background:#000!important;border-top:1px solid #2a2207!impo
 .sv-sales summary{cursor:pointer;font-weight:700;color:#f5b20a;font-size:14px}.sv-sale{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #242424;font-size:13px}.sv-sale span{color:#b9b3a3}
 .sv-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sv-kinds button,.sv-quick button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#1a1a1a;color:#ddd;font-weight:700;font-size:13.5px}.sv-kinds button.on{background:#f5b20a;color:#111;border-color:#f5b20a}.sv-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}.sv-quick button{min-height:40px;color:#ffd84a}
 #svAmount{font-size:24px;font-weight:800;text-align:center}.sv-after{padding:10px 12px;border-radius:12px;background:#1a1a1a;border:1px solid var(--line);font-size:13px;color:#cfc9b8}.sv-more{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.sv-more summary{cursor:pointer;color:#b9b3a3;font-size:13.5px}.sv-check{display:flex;align-items:center;gap:10px;font-size:14px;color:#ddd}.sv-check input{width:20px;height:20px}
+.an-hero strong{font-size:32px}.an-herod{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}.an-herod>span{font-size:12.5px;color:#b9b3a3}.an-herod>span b{color:#fff}
+.an-d{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:800;white-space:nowrap}.an-d.up{background:rgba(46,204,113,.16);color:#3ddc84}.an-d.down{background:rgba(255,77,77,.16);color:#ff5c5c}.an-d.flat{background:#262626;color:#a8a293}
+.an-chart{position:relative;height:150px;margin-top:4px}.an-chart svg{width:100%;height:100%;display:block;overflow:visible}.an-axis{stroke:#2e2e2e;stroke-width:1;vector-effect:non-scaling-stroke}.an-line{fill:none;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}.an-line.cur{stroke:#ffd84a;stroke-width:3}.an-line.prev{stroke:#8d8878;stroke-width:2;stroke-dasharray:5 5}.an-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffd84a;box-shadow:0 0 0 4px rgba(255,216,74,.25)}
+.an-xl{display:flex;justify-content:space-between;font-size:11px;color:#8a8576;margin-top:4px}.an-legend{display:flex;gap:16px;margin-top:8px;font-size:12.5px;color:#cfc9b8}.an-legend i{display:inline-block;width:18px;height:0;border-top:3px solid #ffd84a;vertical-align:middle;margin-right:6px}.an-legend i.prev{border-top:2px dashed #8d8878}.an-note{margin:10px 0 0;font-size:12px;color:#9a9484;line-height:1.4}
+.an-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.an-kpi{padding:13px;border-radius:16px;border:1px solid var(--line);background:#161616;display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}.an-kpi small{color:#b9b3a3;font-size:12.5px}.an-kpi b{font-size:20px;color:#fff}.an-kpi em{font-style:normal;font-size:11.5px;color:#8a8576}
+.an-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #242424}.an-row:last-child{border-bottom:0}.an-row>div:first-child{min-width:0}.an-row b{font-size:14px}.an-row small{display:block;color:#8a8576;font-size:12px;margin-top:2px}.an-row-r{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}.an-row-r b{color:#fff}.an-foot{font-size:12px;color:#8a8576;text-align:center;margin:4px 0 0}.sv-month button:disabled{opacity:.3}
 </style>
