@@ -1615,7 +1615,7 @@ async function approveSellerRequest(id){
     let left=Number(pending.data().amount)||0;const updates=[];
     // A solicitação original do vendedor preserva o preço efetivamente praticado por ele.
     // Usar apenas sale.total do administrador pode rejeitar baixas quando os preços divergem.
-    for(const r of reads){if(left<=0.009)break;if(!r.ss.exists()||!r.rs.exists())continue;const s=r.ss.data(),sr=r.rs.data();const authoritativeTotal=Number(sr.total??s.total)||0;const authoritativePaid=Number(sr.paid??s.paid)||0;const open=Math.max(0,authoritativeTotal-authoritativePaid),use=Math.min(open,left);if(use>0){updates.push({r,s,sr,use,authoritativeTotal,authoritativePaid});left-=use;}}
+    for(const r of reads){if(left<=0.009)break;if(!r.ss.exists()||!r.rs.exists())continue;const s=r.ss.data(),sr=r.rs.data();const authoritativeTotal=Number(s.total??sr.total)||0;const authoritativePaid=Number(s.paid??sr.paid)||0;const open=Math.max(0,authoritativeTotal-authoritativePaid),use=Math.min(open,left);if(use>0){updates.push({r,s,sr,use,authoritativeTotal,authoritativePaid});left-=use;}}
     const requested=Number(pending.data().amount)||0,extra=[];
     if(left>0.009){
      // Plano B: se as vendas vinculadas não cobrem o valor (venda apagada, preço divergente, baixa anterior),
@@ -1624,7 +1624,7 @@ async function approveSellerRequest(id){
      const cands=(data.sales||[]).filter(x=>!used.has(x.id)&&(pd.clientId?x.clientId===pd.clientId:x.clientName===pd.clientName)&&(x.sellerUid===pd.sellerUid||(x.sellerEmail&&x.sellerEmail===pd.sellerEmail))&&Math.max(0,(Number(x.total)||0)-(Number(x.paid)||0))>0.009).sort((a,b)=>(dt(a.createdAt)||0)-(dt(b.createdAt)||0));
      for(const c of cands){if(left<=0.009)break;const ref=doc(col('sales'),c.id),ss=await tx.get(ref);if(!ss.exists())continue;const x=ss.data(),tot=Number(x.total)||0,pa=Number(x.paid)||0,use=Math.min(Math.max(0,tot-pa),left);if(use>0.009){extra.push({ref,id:c.id,tot,pa,use});left-=use}}
     }
-    if(left>0.009)throw new Error('O valor solicitado ('+money(requested)+') é maior que o saldo em aberto encontrado deste cliente com este vendedor ('+money(requested-left)+'). Faltam '+money(left)+'. Confira se alguma venda foi excluída ou já recebeu baixa; se o cliente pagou menos, peça ao vendedor para refazer a baixa com o valor certo.');
+    if(left>0.009)throw Object.assign(new Error('O valor solicitado ('+money(requested)+') é maior que o saldo em aberto encontrado deste cliente com este vendedor ('+money(requested-left)+'). Faltam '+money(left)+'. Confira se alguma venda foi excluída ou já recebeu baixa; se o cliente pagou menos, peça ao vendedor para refazer a baixa com o valor certo.'),{noBalance:true,left,requested});
     for(const u of updates){tx.update(u.r.t.saleRef,{total:u.authoritativeTotal,paid:Math.min(u.authoritativeTotal,u.authoritativePaid+u.use)});tx.update(u.r.t.requestRef,{paid:u.authoritativePaid+u.use,lastPaymentAt:serverTimestamp()});tx.set(doc(col('payments')),{saleId:u.r.t.a.saleId,clientId:pending.data().clientId,clientName:pending.data().clientName,amount:u.use,method:pending.data().paymentMethod||'Outro',createdByUid:uid,createdByName:currentUserName,sellerUid:pending.data().sellerUid,sellerName:pending.data().sellerName||'Julio',createdAt:serverTimestamp()});}
     for(const e of extra){tx.update(e.ref,{paid:Math.min(e.tot,e.pa+e.use)});tx.set(doc(col('payments')),{saleId:e.id,clientId:pending.data().clientId,clientName:pending.data().clientName,amount:e.use,method:pending.data().paymentMethod||'Outro',createdByUid:uid,createdByName:currentUserName,sellerUid:pending.data().sellerUid,sellerName:pending.data().sellerName||'Julio',createdAt:serverTimestamp()});}
     tx.update(reqRef,{status:'approved',approvedAt:serverTimestamp(),approvedByUid:uid});
@@ -1647,7 +1647,12 @@ async function approveSellerRequest(id){
    tx.update(reqRef,{status:'approved',saleId:saleRef.id,approvedAt:serverTimestamp(),approvedByUid:uid});
   });
   toast('Venda aprovada e estoque atualizado.');
- }catch(e){console.error(e);toast(e.message||'Não foi possível aprovar.')}
+ }catch(e){console.error(e);
+  if(e&&e.noBalance&&(e.requested-e.left)<0.01){
+   if(confirm('Este cliente não tem mais saldo em aberto com este vendedor, então não há o que baixar.\n\nProvavelmente esse pagamento já foi lançado antes (ou a venda já consta como paga).\n\nEncerrar esta solicitação sem lançar nenhuma baixa?')){try{await updateDoc(reqRef,{status:'approved',approvedAt:serverTimestamp(),approvedByUid:uid,note:'Encerrada sem baixa: cliente sem saldo em aberto'});toast('Solicitação encerrada. Nenhuma baixa foi lançada.')}catch(x){console.error(x);toast('Não foi possível encerrar a solicitação.')}}
+   return;
+  }
+  toast(e.message||'Não foi possível aprovar.')}
 }
 async function rejectSellerRequest(id){
  try{await updateDoc(doc(db,'sellerRequests',id),{status:'rejected',rejectedAt:serverTimestamp(),rejectedByUid:uid});toast('Solicitação rejeitada.')}
