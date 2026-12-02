@@ -1057,7 +1057,7 @@ body.theme-dark .client-debt-badge.is-partial{background:#232323;color:#fadc90;b
 <div id="app" class="app hidden">
  <header class="top">
   <div class="brand"><div class="brand-mark"><img data-gb-mark alt=""></div><div><b>GRUPO BERNARDO</b><small>ALIMENTOS</small></div></div>
-  <div style="display:flex;align-items:center;gap:7px"><button type="button" id="currentUser" class="user-badge" aria-label="Abrir configurações">👤 Vitor</button><button class="top-action" id="quickSale" aria-label="Nova venda">＋</button></div>
+  <div style="display:flex;align-items:center;gap:7px"><button type="button" class="privacy-toggle top-eye" id="privacyToggle" aria-label="Ocultar valores" title="Ocultar valores">👁️</button><button type="button" id="currentUser" class="user-badge" aria-label="Abrir configurações">👤 Vitor</button><button class="top-action" id="quickSale" aria-label="Nova venda">＋</button></div>
  </header>
  <main class="view" id="view"></main>
  <nav class="nav">
@@ -1486,11 +1486,29 @@ function totals(){
  const todaySales=sales.filter(s=>{const d=dt(s.createdAt);return d&&d.toDateString()===today.toDateString()}).reduce((a,s)=>a+numBR(s.total||0),0);
  return {sold,received,pending,todaySales};
 }
-function privacyButton(){return `<button type="button" class="privacy-toggle" id="privacyToggle" aria-label="Ocultar valores" title="Ocultar valores">👁️</button>`}
+function privacyButton(){return ""}
+const _pvMap=new Map();let _pvBusy=false,_pvObs=null;
+const _PV_RE=/-?R\$\s?-?[\d.]+(?:,\d+)?/g;
+function pvPass(){
+ const hide=document.body.classList.contains("privacy-hidden");
+ _pvBusy=true;
+ try{
+  for(const [n,o] of _pvMap){if(!n.isConnected){_pvMap.delete(n);continue}if(!hide){if(n.nodeValue===o.masked)n.nodeValue=o.orig;_pvMap.delete(n)}else if(n.nodeValue!==o.masked){_pvMap.delete(n)}}
+  if(hide){
+   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const t=n.parentElement&&n.parentElement.tagName;return t==="SCRIPT"||t==="STYLE"||t==="TEXTAREA"?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}});
+   let n;while((n=w.nextNode())){if(_pvMap.has(n))continue;const v=n.nodeValue;if(v&&v.indexOf("R$")>-1){_PV_RE.lastIndex=0;if(_PV_RE.test(v)){const masked=v.replace(_PV_RE,"R$ ••••");_pvMap.set(n,{orig:v,masked});n.nodeValue=masked}}}
+  }
+ }finally{_pvBusy=false}
+}
+function pvStart(){
+ if(_pvObs)return;let t=0;
+ _pvObs=new MutationObserver(()=>{if(_pvBusy||!document.body.classList.contains("privacy-hidden")&&!_pvMap.size)return;clearTimeout(t);t=setTimeout(pvPass,30)});
+ _pvObs.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class"]});
+}
 function bindPrivacy(){
  const b=$("privacyToggle");if(!b)return;
- const sync=()=>{document.body.classList.toggle("privacy-hidden",localStorage.getItem("docesDoVituHideValues")==="1");const hidden=document.body.classList.contains("privacy-hidden");b.classList.toggle("active",hidden);b.textContent=hidden?"🙈":"👁️";b.title=hidden?"Mostrar valores":"Ocultar valores";b.setAttribute("aria-label",hidden?"Mostrar valores":"Ocultar valores")};
- b.onclick=()=>{localStorage.setItem("docesDoVituHideValues",document.body.classList.contains("privacy-hidden")?"0":"1");sync()};sync();
+ const sync=()=>{document.body.classList.toggle("privacy-hidden",localStorage.getItem("docesDoVituHideValues")==="1");const hidden=document.body.classList.contains("privacy-hidden");b.classList.toggle("active",hidden);b.textContent=hidden?"🙈":"👁️";b.title=hidden?"Mostrar valores":"Ocultar valores";b.setAttribute("aria-label",hidden?"Mostrar valores":"Ocultar valores");pvPass()};
+ b.onclick=()=>{localStorage.setItem("docesDoVituHideValues",document.body.classList.contains("privacy-hidden")?"0":"1");sync()};sync();pvStart();
 }
 
 
@@ -1598,8 +1616,17 @@ async function approveSellerRequest(id){
     // A solicitação original do vendedor preserva o preço efetivamente praticado por ele.
     // Usar apenas sale.total do administrador pode rejeitar baixas quando os preços divergem.
     for(const r of reads){if(left<=0.009)break;if(!r.ss.exists()||!r.rs.exists())continue;const s=r.ss.data(),sr=r.rs.data();const authoritativeTotal=Number(sr.total??s.total)||0;const authoritativePaid=Number(sr.paid??s.paid)||0;const open=Math.max(0,authoritativeTotal-authoritativePaid),use=Math.min(open,left);if(use>0){updates.push({r,s,sr,use,authoritativeTotal,authoritativePaid});left-=use;}}
-    if(left>0.009)throw new Error('O valor solicitado excede o saldo das vendas vinculadas. Atualize a lista de vendas do vendedor e confira o histórico antes de tentar novamente.');
+    const requested=Number(pending.data().amount)||0,extra=[];
+    if(left>0.009){
+     // Plano B: se as vendas vinculadas não cobrem o valor (venda apagada, preço divergente, baixa anterior),
+     // usa outras vendas em aberto do mesmo cliente e vendedor, da mais antiga para a mais nova.
+     const pd=pending.data(),used=new Set(updates.map(u=>u.r.t.a.saleId));
+     const cands=(data.sales||[]).filter(x=>!used.has(x.id)&&(pd.clientId?x.clientId===pd.clientId:x.clientName===pd.clientName)&&(x.sellerUid===pd.sellerUid||(x.sellerEmail&&x.sellerEmail===pd.sellerEmail))&&Math.max(0,(Number(x.total)||0)-(Number(x.paid)||0))>0.009).sort((a,b)=>(dt(a.createdAt)||0)-(dt(b.createdAt)||0));
+     for(const c of cands){if(left<=0.009)break;const ref=doc(col('sales'),c.id),ss=await tx.get(ref);if(!ss.exists())continue;const x=ss.data(),tot=Number(x.total)||0,pa=Number(x.paid)||0,use=Math.min(Math.max(0,tot-pa),left);if(use>0.009){extra.push({ref,id:c.id,tot,pa,use});left-=use}}
+    }
+    if(left>0.009)throw new Error('O valor solicitado ('+money(requested)+') é maior que o saldo em aberto encontrado deste cliente com este vendedor ('+money(requested-left)+'). Faltam '+money(left)+'. Confira se alguma venda foi excluída ou já recebeu baixa; se o cliente pagou menos, peça ao vendedor para refazer a baixa com o valor certo.');
     for(const u of updates){tx.update(u.r.t.saleRef,{total:u.authoritativeTotal,paid:Math.min(u.authoritativeTotal,u.authoritativePaid+u.use)});tx.update(u.r.t.requestRef,{paid:u.authoritativePaid+u.use,lastPaymentAt:serverTimestamp()});tx.set(doc(col('payments')),{saleId:u.r.t.a.saleId,clientId:pending.data().clientId,clientName:pending.data().clientName,amount:u.use,method:pending.data().paymentMethod||'Outro',createdByUid:uid,createdByName:currentUserName,sellerUid:pending.data().sellerUid,sellerName:pending.data().sellerName||'Julio',createdAt:serverTimestamp()});}
+    for(const e of extra){tx.update(e.ref,{paid:Math.min(e.tot,e.pa+e.use)});tx.set(doc(col('payments')),{saleId:e.id,clientId:pending.data().clientId,clientName:pending.data().clientName,amount:e.use,method:pending.data().paymentMethod||'Outro',createdByUid:uid,createdByName:currentUserName,sellerUid:pending.data().sellerUid,sellerName:pending.data().sellerName||'Julio',createdAt:serverTimestamp()});}
     tx.update(reqRef,{status:'approved',approvedAt:serverTimestamp(),approvedByUid:uid});
    });toast('Pagamento confirmado e saldo atualizado.');return;
   }
@@ -1631,14 +1658,10 @@ function home(){
  const todaySales=data.sales.filter(s=>{const d=dt(s.createdAt);return d&&d.toDateString()===now().toDateString()});
  const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(6-i));const next=new Date(d);next.setDate(next.getDate()+1);const total=data.sales.filter(s=>{const sd=dt(s.createdAt);return sd&&sd>=d&&sd<next}).reduce((a,s)=>a+numBR(s.total),0);return {label:['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d.getDay()],total}});
  const maxDay=Math.max(1,...days.map(d=>d.total));
- const R=anRange('day'),inR=(list,st,en)=>list.filter(x=>{const d=dt(x.createdAt);return d&&d>=st&&d<en}),Cs=anStats(inR(data.sales,R.cs,R.ce),[]),Ps=anStats(inR(data.sales,R.ps,R.pe),[]);
- const pendReq=(data.sellerRequests||[]).filter(r=>r.status==='pending').length,lateClients=(data.clients||[]).filter(isClientActive).filter(c=>clientPending(c)>0.009&&clientDebtStatus(c).className==='is-overdue'),lateTotal=lateClients.reduce((a,c)=>a+clientPending(c),0);
- const att=[];if(pendReq)att.push(`<button type="button" class="hm-att" id="attReq"><span>📥</span><div><b>${pendReq} pedido${pendReq===1?'':'s'} de vendedor</b><small>Aguardando sua aprovação</small></div><i>›</i></button>`);if(lateClients.length)att.push(`<button type="button" class="hm-att" id="attLate"><span>⏰</span><div><b>${lateClients.length} cliente${lateClients.length===1?'':'s'} em atraso</b><small class="private-number">${money(lateTotal)} para cobrar</small></div><i>›</i></button>`);if(low.length)att.push(`<button type="button" class="hm-att" data-go-page="stock"><span>📦</span><div><b>${low.length} produto${low.length===1?'':'s'} acabando</b><small>${esc(low.slice(0,2).map(p=>p.name).join(', '))}${low.length>2?'…':''}</small></div><i>›</i></button>`);
  const recent=data.sales.slice().sort((a,b)=>(dt(b.createdAt)||0)-(dt(a.createdAt)||0)).slice(0,4);
  return `<div class="page dashboard-v2">
  <div class="dash-welcome"><div><span class="eyebrow">PAINEL DE CONTROLE</span><h1>Olá, ${esc(currentUserName||'Vitor')} <span class="welcome-wave">✦</span></h1><p>Veja como está o seu negócio hoje.</p></div><div class="dash-date">${now().toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</div></div>
- <section class="dash-hero"><div class="hero-copy"><span class="hero-kicker"><i></i> FATURAMENTO DE HOJE</span><h2 class="private-number money-hero">${money(t.todaySales)}</h2><p>${todaySales.length} ${todaySales.length===1?'venda registrada':'vendas registradas'} hoje</p><div class="hm-delta">${anDelta(Cs.revenue,Ps.revenue)}<span>ontem até agora: <b class="private-number">${money(Ps.revenue)}</b></span></div><button class="hero-action" id="qSale">ϟ Venda rápida <span>↗</span></button></div><div class="hero-decoration"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-candy"><img src="${window.GB_MARK}" alt=""></div></div></section>
- ${att.length?`<section class="dash-panel hm-attn"><div class="panel-heading"><div><span class="eyebrow">ATENÇÃO</span><h2>Precisa da sua atenção</h2></div></div><div class="hm-atts">${att.join('')}</div></section>`:''}
+ <section class="dash-hero"><div class="hero-copy"><span class="hero-kicker"><i></i> FATURAMENTO DE HOJE</span><h2 class="private-number money-hero">${money(t.todaySales)}</h2><p>${todaySales.length} ${todaySales.length===1?'venda registrada':'vendas registradas'} hoje</p><button class="hero-action" id="qSale">ϟ Venda rápida <span>↗</span></button></div><div class="hero-decoration"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-candy"><img src="${window.GB_MARK}" alt=""></div></div></section>
  <div class="dash-section-heading"><div><span class="eyebrow">VISÃO GERAL</span><h2>Resumo financeiro</h2></div>${privacyButton()}</div>
  <div class="stats dashboard-stats">
   <div class="stat stat-primary"><span class="stat-icon">↗</span><small>VENDAS TOTAIS</small><strong class="private-number money-large">${money(t.sold)}</strong><em>Valor registrado</em></div>
@@ -1649,6 +1672,7 @@ function home(){
  <div class="dash-two-col"><section class="dash-panel sales-chart-panel"><div class="panel-heading"><div><span class="eyebrow">ÚLTIMOS 7 DIAS</span><h2>Ritmo de vendas</h2></div><span class="panel-pill">Semanal</span></div><div class="chart-total"><b>${money(days.reduce((a,d)=>a+d.total,0))}</b><small>total no período</small></div><div class="week-chart">${days.map(d=>`<div class="week-bar-wrap"><div class="week-bar-track"><div class="week-bar ${d.total===maxDay?'is-max':''}" style="height:${Math.max(5,d.total/maxDay*100)}%" title="${money(d.total)}"></div></div><small>${d.label}</small></div>`).join('')}</div></section>
  <section class="dash-panel shortcuts-panel"><div class="panel-heading"><div><span class="eyebrow">ATALHOS</span><h2>Acesso rápido</h2></div></div><div class="dash-shortcuts"><button id="qQuickSale"><span class="shortcut-icon">ϟ</span><span><b>Venda rápida</b><small>Lançar sem demora</small></span><i>›</i></button><button id="qClient"><span class="shortcut-icon">♙</span><span><b>Novo cliente</b><small>Cadastrar comprador</small></span><i>›</i></button><button id="qProduct"><span class="shortcut-icon">▧</span><span><b>Novo produto</b><small>Adicionar ao estoque</small></span><i>›</i></button><button id="qPurchaseBuilder"><span class="shortcut-icon">＋</span><span><b>Planejar compras</b><small>Organizar reposição</small></span><i>›</i></button><button id="qAnalysis"><span class="shortcut-icon">⌁</span><span><b>Analisar vendas</b><small>Ver desempenho e resultados</small></span><i>›</i></button><button id="qSellerSales"><span class="shortcut-icon">▣</span><span><b>Vendas do Julio</b><small>Revisar vendas e pagamentos</small></span><i>›</i></button></div></section></div>
  <section class="dash-panel recent-panel"><div class="panel-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2>Movimentações recentes</h2></div><button class="panel-link" id="seeSales">Ver todas <span>↗</span></button></div><div class="list recent-sales-list">${recent.map(s=>saleItem(s)).join('')||'<div class="empty">Suas vendas aparecerão aqui assim que forem registradas.</div>'}</div></section>
+ ${low.length?`<section class="dash-panel low-stock-panel"><div class="panel-heading"><div><span class="eyebrow">ATENÇÃO</span><h2>Estoque baixo</h2></div><button class="panel-link" data-go-page="stock">Ver estoque ↗</button></div><div class="list">${low.slice(0,4).map(p=>`<div class="item"><div class="avatar product-avatar">${productGlyph(p.name)}</div><div class="item-main"><b>${esc(p.name)}</b><small>Estoque mínimo: ${p.minStock||2}</small></div><div class="item-right"><b>${p.stock||0} un.</b><div class="status pending">Repor</div></div></div>`).join('')}</div></section>`:''}
  </div>`
 }
 function saleItem(s){let st=status(s.total,s.paid),disc=Number(s.discountPct||0);return `<div class="item" data-sale="${s.id}"><div class="avatar"><svg class="professional-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7 4 4m13 13 3 3M17 7l3-3M7 17l-3 3"/><rect x="6" y="6" width="12" height="12" rx="4"/><path d="M9 10h6M9 14h6"/></svg></div><div class="item-main"><b>${esc(s.clientName||"Venda balcão")}</b><small>${dateTime(s.createdAt)} • ${esc(s.items?.map(i=>i.name).join(", ")||"Venda")}${disc>0?` • <span style="color:var(--green,#2f8f68);font-weight:800">${disc.toFixed(2).replace('.',',')}% OFF</span>`:""}</small></div><div class="item-right"><b>${money(s.total)}</b><div class="status ${statusClass(st)}">${st}</div></div></div>`}
@@ -4466,4 +4490,8 @@ body.theme-dark .nav{background:#000!important;border-top:1px solid #2a2207!impo
 .hm-short{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.hm-short button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:78px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);background:#1c1c1c;color:#ddd;font-size:12px;font-weight:700;line-height:1.2}.hm-short button span{font-size:22px}
 .hm-delta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:2px 0 14px;font-size:12.5px;color:rgba(255,255,255,.75)}.hm-delta b{color:#fff}.hm-attn .hm-atts{display:flex;flex-direction:column;gap:8px}.hm-attn .hm-att{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);border-left:4px solid #f5b20a;background:#1c1c1c;color:#fff;text-align:left;width:100%}
 .cl-row .client-public-code{display:inline-block;color:#ffd84a;font-weight:700;font-size:11.5px;letter-spacing:.4px}
+/* ===== V4.8.2 · botão de ocultar valores no topo ===== */
+.top-eye{width:42px;height:42px;min-width:42px;padding:0;display:grid;place-items:center;border-radius:14px;font-size:18px}
+.privacy-hidden .money-hero,.privacy-hidden .private-number{letter-spacing:2px}
+@media(max-width:430px){.top .brand{min-width:0;gap:8px}.top .brand b{font-size:13.5px!important;letter-spacing:.6px!important;white-space:nowrap}.top .brand small{letter-spacing:2px!important}.top-eye{width:38px;height:38px;min-width:38px}.top .top-action{width:40px;height:40px;font-size:22px}.top .brand-mark{width:38px!important;height:38px!important}}
 </style>
