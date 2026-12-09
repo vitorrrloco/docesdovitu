@@ -1094,7 +1094,7 @@ let db;
 try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}
 catch(cacheError){console.warn("Cache persistente indisponível; usando Firestore padrão.",cacheError);db=getFirestore(app);}
 const $=id=>document.getElementById(id);
-let uid=null,currentUserName="Vitor",currentUserEmail="",currentRole='admin',unsubs=[],data={products:[],clients:[],sales:[],payments:[],purchases:[],logs:[],debtClosures:[],payables:[],sellerRequests:[]},page="home";
+let uid=null,currentUserName="Vitor",currentUserEmail="",currentRole='admin',unsubs=[],data={products:[],clients:[],sales:[],payments:[],purchases:[],logs:[],debtClosures:[],payables:[],sellerRequests:[],ingredients:[],recipes:[]},page="home";
 
 const numBR=v=>{if(typeof v==="number")return Number.isFinite(v)?v:0;if(v==null||v==="")return 0;let s=String(v).trim().replace(/R\$|\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=Number(s);return Number.isFinite(n)?n:0;};const money=n=>numBR(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
@@ -1275,11 +1275,11 @@ async function ensureExistingClientCodes(){
 }
 function subscribeReady(){
  return new Promise(resolve=>{
-  const names=['products','clients','sales','payments','purchases','debtClosures','payables','sellerSettings']; let ready=0;
+  const names=['products','clients','sales','payments','purchases','debtClosures','payables','sellerSettings','ingredients','recipes']; let ready=0;
   const seen=new Set();
   names.forEach(name=>{
    const u=onSnapshot(col(name),snap=>{data[name]=snap.docs.map(d=>({id:d.id,...d.data()}));if(['sales','payables','sellerSettings'].includes(name))publishSellerDashboard().catch(e=>console.error('seller dashboard publish',e));if(name==='clients')ensureExistingClientCodes();render();
-    if(!seen.has(name)){seen.add(name);ready++;bootSet(30+ready*13);if(ready===names.length)resolve();}
+    if(!seen.has(name)){seen.add(name);ready++;bootSet(Math.min(95,30+ready*7));if(ready===names.length)resolve();}
    },()=>{if(!seen.has(name)){seen.add(name);ready++;if(ready===names.length)resolve();}toast('Não foi possível sincronizar '+name+'.')});
    unsubs.push(u);
   });
@@ -1313,7 +1313,7 @@ async function cleanOrphanSellerRequests(){
   toast(`${list.length} registro(s) removido(s) dos vendedores.`);
  }catch(e){console.error(e);toast("Não consegui limpar. Verifique as regras do Firebase (admin precisa poder apagar sellerRequests).")}
 }
-function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.8.1</small></div></div>`}
+function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.0</small></div></div>`}
 
 function reportsPage(){
  const [year,month]=financeMonthKey.split("-").map(Number);
@@ -1454,7 +1454,7 @@ function accountingPage(){
  <div class="analysis-card" style="margin-top:14px"><div class="section-title"><b>Calendário fiscal de referência</b></div><div class="item"><div class="avatar">▦</div><div class="item-main"><b>DAS mensal do MEI</b><small>Vencimento usual no dia 20. Confirme o documento e eventuais alterações oficiais.</small></div><strong>${daysDas===0?'Hoje':`em ${daysDas} dia(s)`}</strong></div><div class="item"><div class="avatar">▤</div><div class="item-main"><b>DASN-SIMEI anual</b><small>Prazo usual até 31 de maio, relativo ao ano-calendário anterior.</small></div><strong>em ${daysAnnual} dia(s)</strong></div><p style="font-size:12px;color:var(--muted);line-height:1.5">Este calendário é orientativo, não consulta automaticamente o portal da Receita e não substitui contador ou confirmação oficial.</p></div>
  <div class="finance-actions"><button class="finance-option" data-go-page="finance"><b>💵 Abrir Financeiro</b><small>Consultar recebimentos, despesas e contas.</small></button><button class="finance-option" id="accountingPaySeller"><b>👤 Pagar vendedor e gerar recibo PDF</b><small>Registrar salário, comissão e bônus pagos aos vendedores e imprimir o recibo.</small></button><button class="finance-option" data-go-page="reports"><b>📊 Abrir Relatórios</b><small>Conferir vendas e resultados por período.</small></button></div></div>`;
 }
-function render(){if(!uid||isSeller())return;const v=$("view");if(page==="home")v.innerHTML=home();if(page==="sales")v.innerHTML=sales();if(page==="clients")v.innerHTML=clients();if(page==="stock")v.innerHTML=stock();if(page==="purchases")v.innerHTML=purchases();if(page==="finance")v.innerHTML=finance();if(page==="accounting")v.innerHTML=accountingPage();if(page==="more")v.innerHTML=morePage();if(page==="reports")v.innerHTML=reportsPage();if(page==="settings")v.innerHTML=finance();bindPage();bindPrivacy();document.querySelectorAll('[data-go-page]').forEach(b=>b.onclick=()=>go(b.dataset.goPage))}
+function render(){if(!uid||isSeller())return;const v=$("view");if(page==="home")v.innerHTML=home();if(page==="sales")v.innerHTML=sales();if(page==="clients")v.innerHTML=clients();if(page==="stock")v.innerHTML=stock();if(page==="purchases")v.innerHTML=purchases();if(page==="finance")v.innerHTML=finance();if(page==="accounting")v.innerHTML=accountingPage();if(page==="more")v.innerHTML=morePage();if(page==="reports")v.innerHTML=reportsPage();if(page==="settings")v.innerHTML=finance();if(page==="production")v.innerHTML=productionPage();bindPage();bindProduction();bindPrivacy();document.querySelectorAll('[data-go-page]').forEach(b=>b.onclick=()=>go(b.dataset.goPage))}
 function monthBounds(ref=now()){
  const start=new Date(ref.getFullYear(),ref.getMonth(),1);start.setHours(0,0,0,0);
  const end=new Date(ref.getFullYear(),ref.getMonth()+1,1);end.setHours(0,0,0,0);
@@ -3604,6 +3604,121 @@ function openSellerSalesQuick(){
  document.querySelectorAll('[data-quick-reject]').forEach(b=>b.onclick=()=>{const id=b.dataset.quickReject;closeModal();rejectSellerRequest(id)});
  const all=$('quickSellerAll');if(all)all.onclick=()=>{closeModal();openSellerFinanceSummary()};
 }
+/* ===== V4.9.0 · Produção: ingredientes, receitas, rendimento e custo por unidade ===== */
+const PR_UNITS={kg:{f:1000,base:"g",label:"kg"},g:{f:1,base:"g",label:"g"},L:{f:1000,base:"ml",label:"litro"},ml:{f:1,base:"ml",label:"ml"},un:{f:1,base:"un",label:"unidade"},duzia:{f:12,base:"un",label:"dúzia"}};
+let prTab="recipes",prDraft=null;
+const prR2=v=>Math.round((Number(v)||0)*100)/100;
+const prN=(v,d=2)=>Number(v||0).toLocaleString("pt-BR",{maximumFractionDigits:d});
+const prUnitOpts=(base,sel)=>Object.entries(PR_UNITS).filter(([,u])=>!base||u.base===base).map(([k,u])=>`<option value="${k}" ${sel===k?"selected":""}>${u.label}</option>`).join("");
+const prIng=id=>(data.ingredients||[]).find(x=>x.id===id);
+const prRec=id=>(data.recipes||[]).find(x=>x.id===id);
+function prCostLabel(g){const c=Number(g.costPerBase)||0;return g.base==="g"?`${money(c*1000)}/kg`:g.base==="ml"?`${money(c*1000)}/litro`:`${money(c)}/un`}
+function prCalc(r){
+ let ing=0,missing=false;
+ (r.items||[]).forEach(it=>{const g=prIng(it.ingId);if(!g){missing=true;return}ing+=numBR(it.qty)*(PR_UNITS[it.unit]||PR_UNITS[g.base]).f*(Number(g.costPerBase)||0)});
+ const labor=numBR(r.laborMin)/60*numBR(r.hourRate),extra=numBR(r.extraCost),batch=ing+labor+extra,y=Math.max(1,numBR(r.yieldQty)),pack=numBR(r.packCost),unit=batch/y+pack;
+ const prod=r.productId&&(data.products||[]).find(p=>p.id===r.productId);
+ const price=numBR(r.price)||(prod?numBR(prod.price):0),profit=price-unit;
+ return {ing,labor,extra,batch,y,pack,unit,price,profit,margin:price>0?profit/price*100:0,missing,prod};
+}
+const prBadge=(m,price)=>!price?`<span class="status">Sem preço</span>`:`<span class="status" style="color:${m>=40?"#35c76f":m>=20?"#f5b324":"#ff6b6b"}">Margem ${prN(m,0)}%</span>`;
+function productionPage(){
+ const ings=(data.ingredients||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
+ const recs=(data.recipes||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
+ const stale=recs.filter(r=>{const c=prCalc(r);return c.prod&&Math.abs(numBR(c.prod.cost)-c.unit)>0.005});
+ const tabs=`<div class="tabs"><button data-pr-tab="recipes" class="${prTab==="recipes"?"active":""}">🍰 Receitas (${recs.length})</button><button data-pr-tab="ings" class="${prTab==="ings"?"active":""}">🧺 Ingredientes (${ings.length})</button></div>`;
+ let body="";
+ if(prTab==="recipes"){
+  body=`<button class="primary" id="prNewRecipe" style="width:100%;margin-bottom:12px">＋ Nova receita</button>`+
+  (stale.length?`<div class="item" style="margin-bottom:12px;border-color:#f5b324"><div class="avatar">⚠</div><div class="item-main"><b>${stale.length} produto(s) com custo desatualizado</b><small>O custo da receita mudou (preço de ingrediente, hora de trabalho…).</small></div><button class="secondary" id="prSyncAll" style="padding:9px 12px">Atualizar</button></div>`:"")+
+  `<div class="list">${recs.length?recs.map(r=>{const c=prCalc(r);return `<div class="item" data-pr-recipe="${r.id}" style="cursor:pointer"><div class="avatar">${esc(r.emoji||"🍰")}</div><div class="item-main"><b>${esc(r.name)}</b><small>Rende ${prN(c.y,0)} un • custo ${money(c.unit)}/un • venda ${c.price?money(c.price):"—"}</small></div><div style="text-align:right;display:grid;gap:3px">${c.price?`<b style="color:${c.profit>=0?"#35c76f":"#ff6b6b"}">${money(c.profit)}</b>`:""}${prBadge(c.margin,c.price)}</div></div>`}).join(""):`<div class="empty">Nenhuma receita ainda. Cadastre os ingredientes e depois crie a receita para ver o custo de cada doce.</div>`}</div>`;
+ }else{
+  body=`<button class="primary" id="prNewIng" style="width:100%;margin-bottom:12px">＋ Novo ingrediente</button><div class="list">${ings.length?ings.map(g=>{const used=recs.filter(r=>(r.items||[]).some(i=>i.ingId===g.id)).length;return `<div class="item" data-pr-ing="${g.id}" style="cursor:pointer"><div class="avatar">🧺</div><div class="item-main"><b>${esc(g.name)}</b><small>Última compra: ${prN(g.lastQty)} ${esc((PR_UNITS[g.lastUnit]||{}).label||"")} por ${money(g.lastPrice)} • usado em ${used} receita(s)</small></div><div style="text-align:right"><b>${prCostLabel(g)}</b></div></div>`}).join(""):`<div class="empty">Cadastre os ingredientes com o preço que você pagou. Ex.: frango 1 kg por R$ 19,98.</div>`}</div>`;
+ }
+ return `<div class="page"><div class="head"><div><h1>Produção</h1><p>Ingredientes, receitas e custo de cada doce</p></div></div>${tabs}${body}</div>`;
+}
+function bindProduction(){
+ document.querySelectorAll("[data-pr-tab]").forEach(b=>b.onclick=()=>{prTab=b.dataset.prTab;render()});
+ $("prNewIng")?.addEventListener("click",()=>prOpenIng());
+ $("prNewRecipe")?.addEventListener("click",()=>prOpenRecipe());
+ document.querySelectorAll("[data-pr-ing]").forEach(b=>b.onclick=()=>prOpenIng(b.dataset.prIng));
+ document.querySelectorAll("[data-pr-recipe]").forEach(b=>b.onclick=()=>prOpenRecipe(b.dataset.prRecipe));
+ $("prSyncAll")?.addEventListener("click",async e=>{const btn=e.currentTarget;btn.disabled=true;try{let n=0;for(const r of data.recipes||[]){const c=prCalc(r);if(c.prod&&Math.abs(numBR(c.prod.cost)-c.unit)>0.005){await prApplyCost(r);n++}}toast(n+" produto(s) atualizado(s).")}catch(x){console.error(x);toast("Não foi possível atualizar os custos.");btn.disabled=false}});
+}
+function prOpenIng(id){
+ const g=id?prIng(id):null;
+ openModal(g?"Editar ingrediente":"Novo ingrediente",`<div class="form">
+ <div class="field"><label>Nome</label><input id="prgName" value="${esc(g?.name||"")}" placeholder="Ex.: Frango, Farinha de trigo"></div>
+ <div class="stock-entry-card"><b style="display:block;margin-bottom:6px">Quanto você pagou</b><small style="color:var(--muted);display:block;margin-bottom:10px">Ex.: 1 kg por R$ 19,98. Se o preço mudar, edite aqui e o histórico fica guardado.</small>
+ <div class="row"><div class="field"><label>Quantidade</label><input id="prgQty" inputmode="decimal" value="${g?prN(g.lastQty,3).replace(/\./g,""):""}" placeholder="1"></div><div class="field"><label>Unidade</label><select id="prgUnit">${prUnitOpts(null,g?.lastUnit||"kg")}</select></div></div>
+ <div class="field"><label>Valor total pago (R$)</label><input id="prgPrice" inputmode="decimal" value="${g?String(g.lastPrice).replace(".",","):""}" placeholder="19,98"></div><div id="prgPreview" class="stock-entry-preview"></div></div>
+ <div class="actions"><button type="button" class="primary" id="prgSave">Salvar ingrediente</button></div>
+ ${g?`<button type="button" class="secondary" id="prgDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir ingrediente</button>${(g.history||[]).length>1?`<h3 style="margin:16px 0 6px">Histórico de preços</h3>${(g.history||[]).slice().reverse().slice(0,10).map(h=>`<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${prCostLabel({base:g.base,costPerBase:h.costPerBase})}</b><small>${new Date(h.at).toLocaleDateString("pt-BR")}</small></div></div>`).join("")}`:""}`:""}
+ </div>`);
+ const prev=()=>{const q=numBR($("prgQty").value),p=numBR($("prgPrice").value),u=PR_UNITS[$("prgUnit").value];$("prgPreview").textContent=q>0&&p>0?`Custo: ${prCostLabel({base:u.base,costPerBase:p/(q*u.f)})}`:"O custo por kg/litro/unidade aparece aqui."};
+ ["prgQty","prgPrice","prgUnit"].forEach(i=>$(i).addEventListener("input",prev));prev();
+ $("prgSave").onclick=async()=>{
+  const name=$("prgName").value.trim(),q=numBR($("prgQty").value),p=numBR($("prgPrice").value),uk=$("prgUnit").value,u=PR_UNITS[uk];
+  if(!name||q<=0||p<=0)return toast("Preencha nome, quantidade e valor pago.");
+  if((data.ingredients||[]).some(x=>x.id!==id&&x.name.trim().toLowerCase()===name.toLowerCase()))return toast("Já existe um ingrediente com esse nome.");
+  const cpb=p/(q*u.f),btn=$("prgSave");btn.disabled=true;
+  try{
+   const hist=(g?.history||[]).slice();if(!g||Math.abs((Number(g.costPerBase)||0)-cpb)>1e-9)hist.push({at:new Date().toISOString(),price:prR2(p),qty:q,unit:uk,costPerBase:cpb});
+   const payload={name,base:u.base,costPerBase:cpb,lastQty:q,lastUnit:uk,lastPrice:prR2(p),history:hist.slice(-60)};
+   if(g)await updateDoc(doc(col("ingredients"),g.id),payload);else await addDoc(col("ingredients"),{...payload,createdByUid:uid,createdAt:serverTimestamp()});
+   closeModal();toast("Ingrediente salvo!");
+  }catch(e){console.error(e);toast("Não foi possível salvar. "+(e.code==="permission-denied"?"Falta liberar a coleção 'ingredients' nas regras do Firebase.":"Verifique a conexão."));btn.disabled=false}
+ };
+ $("prgDel")&&($("prgDel").onclick=async()=>{const used=(data.recipes||[]).filter(r=>(r.items||[]).some(i=>i.ingId===g.id));if(!confirm(used.length?`“${g.name}” é usado em ${used.length} receita(s). Excluir deixa essas receitas com custo incompleto. Excluir mesmo assim?`:`Excluir “${g.name}”?`))return;try{await deleteDoc(doc(col("ingredients"),g.id));closeModal();toast("Ingrediente excluído.")}catch(e){console.error(e);toast("Não foi possível excluir.")}});
+}
+function prNewDraft(r){
+ let rate="";try{rate=localStorage.getItem("gbHourRate")||""}catch(e){}
+ return r?{id:r.id,name:r.name,emoji:r.emoji||"🍰",productId:r.productId||"",items:(r.items||[]).map(i=>({...i})),yieldQty:r.yieldQty||"",laborMin:r.laborMin||"",hourRate:r.hourRate||rate,extraCost:r.extraCost||"",packCost:r.packCost||"",price:r.price||"",margin:r.targetMargin||50}
+  :{name:"",emoji:"🍰",productId:"",items:[{ingId:"",qty:"",unit:""}],yieldQty:"",laborMin:"",hourRate:rate,extraCost:"",packCost:"",price:"",margin:50};
+}
+function prOpenRecipe(id){
+ if(!(data.ingredients||[]).length){toast("Cadastre os ingredientes primeiro.");prTab="ings";render();return}
+ const r=id?prRec(id):null;prDraft=prNewDraft(r);
+ const prods=(data.products||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
+ openModal(r?"Editar receita":"Nova receita",`<div class="form">
+ <div class="row" style="grid-template-columns:80px 1fr"><div class="field"><label>Ícone</label><input id="prrEmoji" maxlength="2" value="${esc(prDraft.emoji)}" style="text-align:center;font-size:22px"></div><div class="field"><label>Nome do doce</label><input id="prrName" value="${esc(prDraft.name)}" placeholder="Ex.: Coxinha"></div></div>
+ <div class="field"><label>Produto vendido (para levar o custo ao estoque)</label><select id="prrProd"><option value="">Nenhum por enquanto</option>${prods.map(p=>`<option value="${p.id}" ${p.id===prDraft.productId?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>
+ <h3 style="margin:6px 0">Ingredientes da receita</h3><div id="prrItems"></div><button type="button" class="secondary" id="prrAdd" style="width:100%;margin-bottom:12px">＋ Adicionar ingrediente</button>
+ <div class="field"><label>Rendimento: quantas unidades essa receita rende?</label><input id="prrYield" inputmode="decimal" value="${prDraft.yieldQty}" placeholder="Ex.: 30"></div>
+ <div class="stock-entry-card"><b style="display:block;margin-bottom:6px">⏱ Mão de obra</b><div class="row"><div class="field"><label>Tempo de preparo (min)</label><input id="prrMin" inputmode="decimal" value="${prDraft.laborMin}" placeholder="90"></div><div class="field"><label>Valor da hora (R$)</label><input id="prrRate" inputmode="decimal" value="${prDraft.hourRate}" placeholder="15"></div></div></div>
+ <div class="row"><div class="field"><label>Gás/luz/outros do lote (R$)</label><input id="prrExtra" inputmode="decimal" value="${prDraft.extraCost}" placeholder="0"></div><div class="field"><label>Embalagem por unidade (R$)</label><input id="prrPack" inputmode="decimal" value="${prDraft.packCost}" placeholder="0"></div></div>
+ <div id="prrCalc"></div>
+ <div class="row"><div class="field"><label>Preço de venda (R$/un)</label><input id="prrPrice" inputmode="decimal" value="${prDraft.price}" placeholder="Usa o do produto se vazio"></div><div class="field"><label>Lucro desejado (%)</label><input id="prrMargin" inputmode="decimal" value="${prDraft.margin}"></div></div>
+ <div class="actions"><button type="button" class="primary" id="prrSave">Salvar receita</button></div>
+ ${r?`<button type="button" class="secondary" id="prrDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir receita</button>`:""}</div>`);
+ const root=$("modalRoot");
+ const read=()=>{const d=prDraft;d.name=$("prrName").value;d.emoji=$("prrEmoji").value||"🍰";d.productId=$("prrProd").value;d.yieldQty=$("prrYield").value;d.laborMin=$("prrMin").value;d.hourRate=$("prrRate").value;d.extraCost=$("prrExtra").value;d.packCost=$("prrPack").value;d.price=$("prrPrice").value;d.margin=$("prrMargin").value};
+ const draw=()=>{$("prrItems").innerHTML=prDraft.items.map((it,i)=>{const g=prIng(it.ingId);return `<div class="item" style="display:grid;gap:8px;margin-bottom:8px"><select data-prf="ingId" data-i="${i}"><option value="">Escolha o ingrediente…</option>${(data.ingredients||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR")).map(x=>`<option value="${x.id}" ${x.id===it.ingId?"selected":""}>${esc(x.name)} (${prCostLabel(x)})</option>`).join("")}</select><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px"><input inputmode="decimal" placeholder="Quantidade" value="${esc(it.qty)}" data-prf="qty" data-i="${i}"><select data-prf="unit" data-i="${i}">${g?prUnitOpts(g.base,it.unit):""}</select><button type="button" class="secondary" data-prdel="${i}" aria-label="Remover">🗑</button></div></div>`}).join("")};
+ const calc=()=>{read();const d=prDraft,rr={items:d.items.filter(i=>i.ingId),yieldQty:d.yieldQty,laborMin:d.laborMin,hourRate:d.hourRate,extraCost:d.extraCost,packCost:d.packCost,price:d.price,productId:d.productId},c=prCalc(rr),m=Math.min(95,Math.max(0,numBR(d.margin))),sug=c.unit/(1-m/100);
+  $("prrCalc").innerHTML=`<div class="stock-entry-card" style="margin:10px 0"><small style="color:var(--muted)">Custo de cada unidade</small><div style="font-size:30px;font-weight:900;color:var(--primary)">${money(c.unit)}</div><div style="display:grid;gap:3px;margin-top:6px;font-size:13px"><div style="display:flex;justify-content:space-between"><span>Ingredientes (lote)</span><b>${money(c.ing)}</b></div><div style="display:flex;justify-content:space-between"><span>Mão de obra (lote)</span><b>${money(c.labor)}</b></div><div style="display:flex;justify-content:space-between"><span>Gás/luz/outros (lote)</span><b>${money(c.extra)}</b></div><div style="display:flex;justify-content:space-between"><span>Total do lote</span><b>${money(c.batch)}</b></div><div style="display:flex;justify-content:space-between"><span>÷ ${prN(c.y,0)} un + embalagem ${money(c.pack)}</span><b>${money(c.unit)}</b></div></div>${c.unit>0?`<div style="margin-top:10px">Para ${prN(m,0)}% de lucro, venda a <b>${money(sug)}</b> <button type="button" class="secondary" data-prsug="${prR2(sug)}" style="padding:6px 10px;margin-left:6px">Usar</button></div>`:""}${c.price?`<div style="margin-top:8px">Lucro por unidade: <b style="color:${c.profit>=0?"#35c76f":"#ff6b6b"}">${money(c.profit)}</b> ${prBadge(c.margin,c.price)}</div>`:""}</div>`};
+ draw();calc();
+ root.addEventListener("input",e=>{const t=e.target;if(t.dataset.prf){const it=prDraft.items[+t.dataset.i];if(!it)return;it[t.dataset.prf]=t.value;if(t.dataset.prf==="ingId"){const g=prIng(t.value);it.unit=g?((PR_UNITS[g.lastUnit]&&PR_UNITS[g.lastUnit].base===g.base)?g.lastUnit:g.base):"";read();draw()}}calc()});
+ root.addEventListener("click",e=>{const del=e.target.closest("[data-prdel]"),sug=e.target.closest("[data-prsug]");if(del){read();prDraft.items.splice(+del.dataset.prdel,1);if(!prDraft.items.length)prDraft.items.push({ingId:"",qty:"",unit:""});draw();calc()}if(sug){$("prrPrice").value=String(sug.dataset.prsug).replace(".",",");calc()}});
+ $("prrAdd").onclick=()=>{read();prDraft.items.push({ingId:"",qty:"",unit:""});draw()};
+ $("prrSave").onclick=async()=>{
+  read();const d=prDraft,items=d.items.filter(i=>i.ingId&&numBR(i.qty)>0).map(i=>({ingId:i.ingId,qty:numBR(i.qty),unit:i.unit||prIng(i.ingId).base}));
+  if(!d.name.trim())return toast("Dê um nome para o doce.");if(!items.length)return toast("Adicione pelo menos um ingrediente com quantidade.");if(numBR(d.yieldQty)<=0)return toast("Informe o rendimento (quantas unidades a receita rende).");
+  const payload={name:d.name.trim(),emoji:d.emoji,productId:d.productId||"",items,yieldQty:numBR(d.yieldQty),laborMin:numBR(d.laborMin),hourRate:numBR(d.hourRate),extraCost:numBR(d.extraCost),packCost:numBR(d.packCost),price:numBR(d.price),targetMargin:numBR(d.margin)||50};
+  const btn=$("prrSave");btn.disabled=true;
+  try{
+   try{if(payload.hourRate)localStorage.setItem("gbHourRate",String(payload.hourRate))}catch(e){}
+   let rid=d.id;if(rid)await updateDoc(doc(col("recipes"),rid),payload);else{const ref=await addDoc(col("recipes"),{...payload,createdByUid:uid,createdAt:serverTimestamp()});rid=ref.id}
+   if(payload.productId){const c=prCalc(payload);if(confirm(`Custo por unidade: ${money(c.unit)}.\n\nAtualizar o custo do produto vinculado com esse valor?`))await prApplyCost({...payload,id:rid})}
+   closeModal();toast("Receita salva!");
+  }catch(e){console.error(e);toast("Não foi possível salvar. "+(e.code==="permission-denied"?"Falta liberar a coleção 'recipes' nas regras do Firebase.":"Verifique a conexão."));btn.disabled=false}
+ };
+ $("prrDel")&&($("prrDel").onclick=async()=>{if(!confirm(`Excluir a receita “${r.name}”? O custo já aplicado ao produto não muda.`))return;try{await deleteDoc(doc(col("recipes"),r.id));closeModal();toast("Receita excluída.")}catch(e){console.error(e);toast("Não foi possível excluir.")}});
+}
+async function prApplyCost(r){
+ const c=prCalc(r);if(!r.productId)return;const ref=doc(col("products"),r.productId),newC=prR2(c.unit*100)/100;
+ await runTransaction(db,async tx=>{const s=await tx.get(ref);if(!s.exists())throw new Error("Produto não encontrado.");const f=s.data();tx.update(ref,{cost:Math.round(c.unit*10000)/10000,priceHistory:GBhist(f,numBR(f.price||0),Math.round(c.unit*10000)/10000,"receita"),costFromRecipe:r.id})});
+}
+
 function bindPage(){
  $("qSellerSales")?.addEventListener("click",openSellerSalesQuick);$("attReq")?.addEventListener("click",openSellerSalesQuick);$("attLate")?.addEventListener("click",()=>openReceivables("late"));
  $("accountingPaySeller")?.addEventListener("click",openSellerFinanceSummary);
