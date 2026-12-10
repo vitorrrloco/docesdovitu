@@ -1313,7 +1313,7 @@ async function cleanOrphanSellerRequests(){
   toast(`${list.length} registro(s) removido(s) dos vendedores.`);
  }catch(e){console.error(e);toast("Não consegui limpar. Verifique as regras do Firebase (admin precisa poder apagar sellerRequests).")}
 }
-function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.1</small></div></div>`}
+function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.2</small></div></div>`}
 
 function reportsPage(){
  const [year,month]=financeMonthKey.split("-").map(Number);
@@ -3664,13 +3664,13 @@ function productionPage(){
   (stale.length?`<div class="item" style="margin-bottom:12px;border-color:#f5b324"><div class="avatar">⚠</div><div class="item-main"><b>${stale.length} produto(s) com custo desatualizado</b><small>O custo da receita mudou (preço de ingrediente, hora de trabalho…).</small></div><button class="secondary" id="prSyncAll" style="padding:9px 12px">Atualizar</button></div>`:"")+
   `<div class="list">${recs.length?recs.map(r=>{const c=prCalc(r);return `<div class="item" data-pr-recipe="${r.id}" style="cursor:pointer"><div class="avatar">${esc(r.emoji||"🍰")}</div><div class="item-main"><b>${esc(r.name)}</b><small>Rende ${prN(c.y,0)} un • custo ${money(c.unit)}/un • venda ${c.price?money(c.price):"—"}</small></div><div style="text-align:right;display:grid;gap:3px">${c.price?`<b style="color:${c.profit>=0?"#35c76f":"#ff6b6b"}">${money(c.profit)}</b>`:""}${prBadge(c.margin,c.price)}</div></div>`}).join(""):`<div class="empty">Nenhuma receita ainda. Cadastre os ingredientes e depois crie a receita para ver o custo de cada doce.</div>`}</div>`;
  }else{
-  body=`<button class="primary" id="prNewIng" style="width:100%;margin-bottom:12px">＋ Novo ingrediente</button><div class="list">${ings.length?ings.map(g=>{const used=recs.filter(r=>(r.items||[]).some(i=>i.ingId===g.id)).length,low=prLow(g);return `<div class="item" data-pr-ing="${g.id}" style="cursor:pointer"><div class="avatar">🧺</div><div class="item-main"><b>${esc(g.name)}</b><small>${prCostLabel(g)} • usado em ${used} receita(s)</small></div><div style="text-align:right"><b style="color:${low?"#ff6b6b":"inherit"}">${prFmtQty(g.base,g.stock)}</b><small style="display:block;color:${low?"#ff6b6b":"var(--muted)"}">${numBR(g.stock)<=0?"Sem estoque":low?"Acabando":"em estoque"}</small></div></div>`}).join(""):`<div class="empty">Cadastre os ingredientes com o preço que você pagou. Ex.: frango 1 kg por R$ 19,98.</div>`}</div>`;
+  body=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><button class="primary" id="prMarket">🛒 Modo mercado${mkCart.length?` (${mkCart.length})`:""}</button><button class="secondary" id="prNewIng">＋ Novo ingrediente</button></div><div class="list">${ings.length?ings.map(g=>{const used=recs.filter(r=>(r.items||[]).some(i=>i.ingId===g.id)).length,low=prLow(g);return `<div class="item" data-pr-ing="${g.id}" style="cursor:pointer"><div class="avatar">🧺</div><div class="item-main"><b>${esc(g.name)}</b><small>${prCostLabel(g)} • usado em ${used} receita(s)</small></div><div style="text-align:right"><b style="color:${low?"#ff6b6b":"inherit"}">${prFmtQty(g.base,g.stock)}</b><small style="display:block;color:${low?"#ff6b6b":"var(--muted)"}">${numBR(g.stock)<=0?"Sem estoque":low?"Acabando":"em estoque"}</small></div></div>`}).join(""):`<div class="empty">Cadastre os ingredientes com o preço que você pagou. Ex.: frango 1 kg por R$ 19,98.</div>`}</div>`;
  }
  return `<div class="page"><div class="head"><div><h1>Produção</h1><p>Cronômetro, ingredientes, receitas e custo de cada doce</p></div></div>${tabs}${body}</div>`;
 }
 function bindProduction(){
  document.querySelectorAll("[data-pr-tab]").forEach(b=>b.onclick=()=>{prTab=b.dataset.prTab;render()});
- $("prNewIng")?.addEventListener("click",()=>prOpenIng());
+ $("prNewIng")?.addEventListener("click",()=>prOpenIng());$("prMarket")?.addEventListener("click",mkOpen);
  $("prNewRecipe")?.addEventListener("click",()=>prOpenRecipe());
  $("prStart")?.addEventListener("click",prOpenStart);
  document.querySelectorAll("[data-pr-ing]").forEach(b=>b.onclick=()=>prOpenIng(b.dataset.prIng));
@@ -3703,7 +3703,7 @@ function prOpenIng(id){
  <div class="row"><div class="field"><label>Estoque atual</label><input id="prgStock" inputmode="decimal" value="${g?prN(numBR(g.stock)/lf,3).replace(/\./g,""):""}" placeholder="0"></div><div class="field"><label>Avisar abaixo de</label><input id="prgMin" inputmode="decimal" value="${g&&numBR(g.minStock)?prN(numBR(g.minStock)/lf,3).replace(/\./g,""):""}" placeholder="0"></div></div>
  <small style="color:var(--muted)">Estoque e aviso na mesma unidade escolhida acima.</small>
  <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="prgSave">Salvar ingrediente</button></div>
- ${g?`<button type="button" class="secondary" id="prgBuy" style="width:100%;margin-top:8px">🛒 Comprei mais (entrada no estoque)</button><button type="button" class="secondary" id="prgDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir ingrediente</button>${(g.history||[]).length>1?`<h3 style="margin:16px 0 6px">Histórico de preços</h3>${(g.history||[]).slice().reverse().slice(0,10).map(h=>`<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${prCostLabel({base:g.base,costPerBase:h.costPerBase})}</b><small>${new Date(h.at).toLocaleDateString("pt-BR")}${h.kind==="compra"?" • compra":""}</small></div></div>`).join("")}`:""}`:""}
+ ${g?`<button type="button" class="secondary" id="prgBuy" style="width:100%;margin-top:8px">🛒 Comprei mais (entrada no estoque)</button><button type="button" class="secondary" id="prgDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir ingrediente</button>${(g.history||[]).length>1?`<h3 style="margin:16px 0 6px">Histórico de preços</h3>${(g.history||[]).slice().reverse().slice(0,10).map(h=>`<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${prCostLabel({base:g.base,costPerBase:h.costPerBase})}</b><small>${new Date(h.at).toLocaleDateString("pt-BR")}${h.kind==="compra"?" • compra":""}${h.store?" • "+esc(h.store):""}</small></div></div>`).join("")}`:""}`:""}
  </div>`);
  const prev=()=>{const q=numBR($("prgQty").value),p=numBR($("prgPrice").value),u=PR_UNITS[$("prgUnit").value];$("prgPreview").textContent=q>0&&p>0?`Custo: ${prCostLabel({base:u.base,costPerBase:p/(q*u.f)})}`:"O custo por kg/litro/unidade aparece aqui."};
  ["prgQty","prgPrice","prgUnit"].forEach(i=>$(i).addEventListener("input",prev));prev();
@@ -3737,6 +3737,74 @@ function prOpenBuy(id){
    await logAction("Compra de ingrediente",`${g.name} • +${q} ${PR_UNITS[uk].label} • ${money(p)}`);closeModal();toast("Compra registrada e estoque atualizado!")}
   catch(e){console.error(e);toast("Não foi possível registrar a compra.");btn.disabled=false}
  };
+}
+
+
+/* ---------- Modo mercado: carrinho de compras de ingredientes ---------- */
+let mkCart=[];try{mkCart=JSON.parse(localStorage.getItem("gbMarketCart")||"[]")}catch(e){mkCart=[]}
+const mkSave=()=>{try{localStorage.setItem("gbMarketCart",JSON.stringify(mkCart))}catch(e){}};
+const mkNorm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").trim().toLowerCase();
+const mkFind=name=>(data.ingredients||[]).find(g=>mkNorm(g.name)===mkNorm(name));
+function mkOpen(){
+ let store="";try{store=localStorage.getItem("gbMarketStore")||""}catch(e){}
+ openModal("🛒 Compras no mercado",`<div class="form">
+ <small style="color:var(--muted);display:block;margin-bottom:10px">Vá anotando o que colocar no carrinho, com o preço da etiqueta. No fim, toque em “Dar entrada” e tudo entra no estoque. O que ainda não estiver cadastrado é cadastrado na hora.</small>
+ <div class="field"><label>Mercado (opcional)</label><input id="mkStore" value="${esc(store)}" placeholder="Ex.: Atacadão"></div>
+ <div class="stock-entry-card"><div class="field"><label>Produto</label><input id="mkName" list="mkList" autocomplete="off" placeholder="Digite ou escolha. Ex.: Frango"><datalist id="mkList">${(data.ingredients||[]).map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist><small id="mkHint" style="color:var(--muted)"></small></div>
+ <div class="row"><div class="field"><label>Quantidade</label><input id="mkQty" inputmode="decimal" placeholder="1"></div><div class="field"><label>Unidade</label><select id="mkUnit">${prUnitOpts(null,"kg")}</select></div></div>
+ <div class="field"><label>Valor pago por essa quantidade (R$)</label><input id="mkPrice" inputmode="decimal" placeholder="19,98"></div><div id="mkPreview" class="stock-entry-preview"></div>
+ <button type="button" class="primary" id="mkAdd" style="width:100%">＋ Colocar no carrinho</button></div>
+ <h3 style="margin:14px 0 6px">Carrinho</h3><div id="mkCartBox"></div>
+ <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="mkFinish">✔ Dar entrada no estoque</button></div>
+ <button type="button" class="secondary" id="mkClear" style="width:100%;margin-top:8px;color:#ff6b6b">Esvaziar carrinho</button></div>`);
+ const hint=()=>{const g=mkFind($("mkName").value),sel=$("mkUnit"),cur=sel.value;
+  if(g){const dflt=PR_UNITS[g.lastUnit]&&PR_UNITS[g.lastUnit].base===g.base?g.lastUnit:g.base;const keep=PR_UNITS[cur]&&PR_UNITS[cur].base===g.base?cur:dflt;sel.innerHTML=prUnitOpts(g.base,keep);$("mkHint").innerHTML=`✔ Já cadastrado • custo atual ${prCostLabel(g)} • estoque ${prFmtQty(g.base,g.stock)}`;$("mkHint").style.color="#35c76f"}
+  else{const keep=cur||"kg";if(sel.options.length<6)sel.innerHTML=prUnitOpts(null,keep);$("mkHint").textContent=$("mkName").value.trim()?"Novo produto: será cadastrado ao dar entrada.":"";$("mkHint").style.color="#f5b324"}
+  const q=numBR($("mkQty").value),p=numBR($("mkPrice").value),u=PR_UNITS[sel.value];
+  $("mkPreview").textContent=q>0&&p>0&&u?`Custo: ${prCostLabel({base:u.base,costPerBase:p/(q*u.f)})}`:"O preço por kg/litro/unidade aparece aqui."};
+ ["mkName","mkQty","mkPrice","mkUnit"].forEach(i=>$(i).addEventListener("input",hint));hint();
+ $("mkStore").addEventListener("input",()=>{try{localStorage.setItem("gbMarketStore",$("mkStore").value)}catch(e){}});
+ $("mkAdd").onclick=()=>{
+  const name=$("mkName").value.trim(),q=numBR($("mkQty").value),p=numBR($("mkPrice").value),unit=$("mkUnit").value;
+  if(!name||q<=0||p<=0)return toast("Preencha produto, quantidade e valor pago.");
+  const same=mkCart.find(x=>mkNorm(x.name)===mkNorm(name));if(same&&PR_UNITS[same.unit].base!==PR_UNITS[unit].base)return toast("Esse produto já está no carrinho em outra medida (peso/volume/unidade).");
+  mkCart.push({name:(mkFind(name)?.name)||name,qty:q,unit,price:prR2(p)});mkSave();
+  $("mkName").value="";$("mkQty").value="";$("mkPrice").value="";$("mkUnit").innerHTML=prUnitOpts(null,"kg");hint();mkDraw();$("mkName").focus();
+ };
+ $("mkClear").onclick=()=>{if(!mkCart.length||confirm("Esvaziar o carrinho?")){mkCart=[];mkSave();mkDraw()}};
+ $("mkFinish").onclick=mkFinish;
+ $("mkCartBox").addEventListener("click",e=>{const d=e.target.closest("[data-mk-del]"),ed=e.target.closest("[data-mk-edit]");
+  if(d){mkCart.splice(+d.dataset.mkDel,1);mkSave();mkDraw()}
+  if(ed){const it=mkCart.splice(+ed.dataset.mkEdit,1)[0];if(it){$("mkName").value=it.name;hint();$("mkUnit").value=it.unit;$("mkQty").value=String(it.qty).replace(".",",");$("mkPrice").value=String(it.price).replace(".",",");hint();mkSave();mkDraw()}}});
+ mkDraw();
+}
+function mkDraw(){
+ const box=$("mkCartBox");if(!box)return;
+ const total=mkCart.reduce((a,x)=>a+x.price,0);
+ box.innerHTML=mkCart.length?mkCart.map((x,i)=>{const u=PR_UNITS[x.unit],isNew=!mkFind(x.name);return `<div class="item" style="margin-bottom:6px"><div class="item-main" data-mk-edit="${i}" style="cursor:pointer"><b>${esc(x.name)} ${isNew?'<span class="status" style="color:#f5b324">NOVO</span>':""}</b><small>${prN(x.qty,3)} ${esc(u.label)} • ${prCostLabel({base:u.base,costPerBase:x.price/(x.qty*u.f)})}</small></div><b>${money(x.price)}</b><button type="button" class="secondary" data-mk-del="${i}" aria-label="Remover" style="padding:8px 10px">✕</button></div>`}).join("")+`<div style="display:flex;justify-content:space-between;font-size:18px;font-weight:900;margin-top:10px"><span>Total do carrinho</span><span style="color:var(--primary)">${money(total)}</span></div><small style="color:var(--muted)">${mkCart.length} item(ns) • toque em um item para corrigir</small>`:`<div class="empty">Carrinho vazio.</div>`;
+ const f=$("mkFinish");if(f)f.disabled=!mkCart.length;
+}
+async function mkFinish(){
+ if(!mkCart.length)return toast("O carrinho está vazio.");
+ const store=($("mkStore").value||"").trim(),groups=new Map();
+ for(const it of mkCart){const k=mkNorm(it.name),u=PR_UNITS[it.unit],g=groups.get(k)||{name:it.name.trim(),base:u.base,qb:0,price:0,last:it};g.qb+=it.qty*u.f;g.price+=it.price;g.last=it;groups.set(k,g)}
+ const nNew=[...groups.values()].filter(g=>!mkFind(g.name)).length,total=mkCart.reduce((a,x)=>a+x.price,0);
+ if(!confirm(`Dar entrada em ${groups.size} produto(s) (${nNew} novo[s] a cadastrar)?\nTotal: ${money(total)}`))return;
+ const btn=$("mkFinish");btn.disabled=true;
+ try{
+  await runTransaction(db,async tx=>{
+   const reads=[];for(const g of groups.values()){const ex=mkFind(g.name);reads.push({g,ex,snap:ex?await tx.get(doc(col("ingredients"),ex.id)):null})}
+   const at=new Date().toISOString();
+   for(const {g,ex,snap} of reads){
+    const h={at,price:prR2(g.price),qty:g.last.qty,unit:g.last.unit,kind:"compra",store};
+    if(ex&&snap.exists()){const f=snap.data();if(f.base!==g.base)throw new Error("Medida diferente do cadastro em "+g.name);const st=Math.max(0,numBR(f.stock)),ncpb=st>0?(st*numBR(f.costPerBase)+g.price)/(st+g.qb):g.price/g.qb;
+     tx.update(doc(col("ingredients"),ex.id),{stock:numBR(f.stock)+g.qb,costPerBase:ncpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),history:(f.history||[]).concat([{...h,costPerBase:ncpb}]).slice(-60)})}
+    else{const cpb=g.price/g.qb;tx.set(doc(col("ingredients")),{name:g.name,base:g.base,costPerBase:cpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),stock:g.qb,minStock:0,history:[{...h,costPerBase:cpb}],createdByUid:uid,createdAt:serverTimestamp()})}
+   }
+  });
+  await logAction("Compra no mercado",`${groups.size} produto(s) • ${money(total)}${store?" • "+store:""}`);
+  mkCart=[];mkSave();closeModal();prTab="ings";render();toast("Compra registrada! Estoque atualizado.");
+ }catch(e){console.error(e);toast("Não foi possível dar entrada. "+(e.code==="permission-denied"?"Falta liberar 'ingredients' nas regras do Firebase.":(e.message||"Verifique a conexão.")));btn.disabled=false}
 }
 
 /* ---------- Receitas ---------- */
