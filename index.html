@@ -1313,7 +1313,7 @@ async function cleanOrphanSellerRequests(){
   toast(`${list.length} registro(s) removido(s) dos vendedores.`);
  }catch(e){console.error(e);toast("Não consegui limpar. Verifique as regras do Firebase (admin precisa poder apagar sellerRequests).")}
 }
-function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.2</small></div></div>`}
+function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openLegacySales"><span class="more-icon">🕘</span><b>Lançar vendas antigas</b><small>Passar vendas do WhatsApp/caderno, sem cadastrar produto (temporário)</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.3</small></div></div>`}
 
 function reportsPage(){
  const [year,month]=financeMonthKey.split("-").map(Number);
@@ -3931,6 +3931,53 @@ async function prDeleteProduction(id){
  }catch(e){console.error(e);toast("Não foi possível excluir. Verifique a conexão.")}
 }
 
+/* ===== Vendas antigas (avulsas): lançamento retroativo, sem produto cadastrado e sem mexer no estoque ===== */
+let lgItems=[],lgSellerKey="me";
+function lgIso(d){const x=d||new Date();return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`}
+function openLegacySales(keep){
+ const clients=(data.clients||[]).filter(c=>isClientActive(c)).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
+ const k=keep||{};lgItems=[{name:"",qty:"1",price:"",cost:""}];
+ openModal("Lançar vendas antigas",`<div class="form">
+ <div class="stock-entry-preview" style="color:#f5b324;margin-bottom:10px">Opção temporária para passar o caderno/WhatsApp para o sistema. A venda entra com a data escolhida, no saldo do cliente e em todos os relatórios. <b>Não mexe no estoque.</b></div>
+ <div class="row"><div class="field"><label>Data da venda</label><input type="date" id="lgDate" value="${k.date||lgIso()}" max="${lgIso()}"></div><div class="field"><label>Quem vendeu</label><select id="lgSeller"><option value="me">Eu</option>${Object.values(SELLERS).map(sl=>`<option value="${sl.id}" ${k.seller===sl.id?"selected":""}>${esc(sl.name)}</option>`).join("")}</select></div></div>
+ <div class="field"><label>Cliente</label><select id="lgClient">${clients.map(c=>`<option value="${c.id}" ${k.client===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}<option value="__new">＋ Novo cliente…</option></select></div>
+ <div id="lgNew" class="row" style="display:${clients.length?"none":"grid"}"><div class="field"><label>Nome</label><input id="lgNewName"></div><div class="field"><label>WhatsApp</label><input id="lgNewPhone" inputmode="tel"></div></div>
+ <h3 style="margin:8px 0 6px">O que foi vendido</h3><div id="lgItemsBox"></div><button type="button" class="secondary" id="lgAddItem" style="width:100%;margin-bottom:12px">＋ Outro item</button><div id="lgTotal"></div>
+ <div class="row"><div class="field"><label>Quanto já pagou? (R$)</label><input id="lgPaid" inputmode="decimal" placeholder="0 = fiado (fica devendo)"></div><div class="field"><label>Forma de pagamento</label><select id="lgMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div>
+ <div class="actions"><button type="button" class="primary" id="lgSave">Salvar venda</button></div><small style="color:var(--muted);display:block;margin-top:8px">Depois de salvar, o formulário abre de novo com a mesma data e vendedor para a próxima venda.</small></div>`);
+ if(!clients.length)$("lgClient").value="__new";
+ const draw=()=>{$("lgItemsBox").innerHTML=lgItems.map((it,i)=>`<div class="item" style="display:grid;gap:8px;margin-bottom:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="name" data-i="${i}" placeholder="O que vendeu? Ex.: Pastel" value="${esc(it.name)}" list="lgNames"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="qty" data-i="${i}" inputmode="decimal" placeholder="Quantidade" value="${esc(it.qty)}"></div><div class="field" style="margin:0;min-width:0"><input data-lg="price" data-i="${i}" inputmode="decimal" placeholder="Valor un. (R$)" value="${esc(it.price)}"></div></div><div style="display:grid;grid-template-columns:1fr auto;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="cost" data-i="${i}" inputmode="decimal" placeholder="Custo un. (opcional)" value="${esc(it.cost)}"></div><button type="button" class="secondary" data-lgdel="${i}" aria-label="Remover">🗑</button></div></div>`).join("")+`<datalist id="lgNames">${[...new Set([...(data.products||[]).map(p=>p.name),...lgNamesUsed()])].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`};
+ const total=()=>lgItems.reduce((a,it)=>a+numBR(it.qty)*numBR(it.price),0);
+ const tot=()=>{const t=Math.round(total()*100)/100,p=numBR($("lgPaid").value);$("lgTotal").innerHTML=`<div class="stock-entry-card" style="margin-bottom:10px"><small style="color:var(--muted)">Total da venda</small><div style="font-size:26px;font-weight:900;color:var(--primary)">${money(t)}</div><small>${t>0?(p>=t-0.009?"Pago":`Fica devendo ${money(Math.max(0,t-p))}`):""}</small></div>`};
+ draw();tot();
+ const root=$("modalRoot").querySelector(".modal");
+ root.addEventListener("input",e=>{const t=e.target;if(t.dataset.lg){lgItems[+t.dataset.i][t.dataset.lg]=t.value;tot()}else if(t.id==="lgPaid")tot()});
+ root.addEventListener("click",e=>{const d=e.target.closest("[data-lgdel]");if(d){lgItems.splice(+d.dataset.lgdel,1);if(!lgItems.length)lgItems.push({name:"",qty:"1",price:"",cost:""});draw();tot()}});
+ $("lgClient").onchange=()=>{$("lgNew").style.display=$("lgClient").value==="__new"?"grid":"none"};
+ $("lgAddItem").onclick=()=>{lgItems.push({name:"",qty:"1",price:"",cost:""});draw()};
+ $("lgSave").onclick=async()=>{
+  const btn=$("lgSave"),dateStr=$("lgDate").value,items=lgItems.filter(i=>i.name.trim()&&numBR(i.qty)>0&&numBR(i.price)>0).map(i=>({productId:"",name:i.name.trim(),qty:numBR(i.qty),price:Math.round(numBR(i.price)*100)/100,cost:Math.round(numBR(i.cost)*100)/100,avulso:true}));
+  if(!dateStr)return toast("Escolha a data da venda.");if(!items.length)return toast("Informe o que foi vendido, a quantidade e o valor.");
+  const total=Math.round(items.reduce((a,i)=>a+i.qty*i.price,0)*100)/100,paid=Math.min(total,Math.max(0,Math.round(numBR($("lgPaid").value)*100)/100)),method=paid>0?$("lgMethod").value:"Pendente";
+  let clientId=$("lgClient").value,clientName="";btn.disabled=true;
+  try{
+   if(clientId==="__new"){const name=$("lgNewName").value.trim();if(!name){btn.disabled=false;return toast("Informe o nome do cliente.")}const publicCode=await reserveClientPublicCode();const ref=await addDoc(col("clients"),{name,phone:$("lgNewPhone").value.trim(),photoData:"",status:"normal",publicCode,createdAt:serverTimestamp()});clientId=ref.id;clientName=name}
+   else clientName=(data.clients||[]).find(c=>c.id===clientId)?.name||"Cliente";
+   const [y,m,d]=dateStr.split("-").map(Number),when=new Date(y,m-1,d,12,0,0);
+   const sk=$("lgSeller").value,sl=Object.values(SELLERS).find(x=>x.id===sk),cfg=sl?gbSellerCfg(sl.id):{};
+   const saleRef=doc(col("sales"));
+   const sale={clientId,clientName,items,originalTotal:total,total,discountAmount:0,discountPct:0,paid,paymentMethod:method,createdAt:when,legacy:true,source:"legacy",createdByUid:uid,createdByName:currentUserName,launchedAt:serverTimestamp()};
+   if(sl){sale.sellerUid=cfg.sellerUid||"";sale.sellerEmail=sl.email;sale.sellerName=sl.name}
+   await setDoc(saleRef,sale);
+   if(paid>0)await addDoc(col("payments"),{saleId:saleRef.id,clientId,clientName,amount:paid,createdByUid:uid,createdByName:currentUserName,createdAt:when,method,legacy:true});
+   await logAction("Venda antiga lançada",`${clientName} • ${money(total)} • ${dateStr} • ${items.map(i=>`${i.name} x${i.qty}`).join(", ")}`);
+   toast(`Venda de ${money(total)} lançada em ${new Date(when).toLocaleDateString("pt-BR")}!`);
+   openLegacySales({date:dateStr,seller:sk==="me"?"":sk,client:clientId});
+  }catch(e){console.error(e);toast("Não foi possível lançar. "+(e.code==="permission-denied"?"Sem permissão nas regras do Firebase.":"Verifique a conexão."));btn.disabled=false}
+ };
+}
+function lgNamesUsed(){const s=new Set();(data.sales||[]).forEach(x=>(x.items||[]).forEach(i=>{if(i.avulso&&i.name)s.add(i.name)}));return [...s]}
+
 /* ---------- Comissão da equipe (regra por vendedor) ---------- */
 function gbSellerCfg(id){return (data.sellerSettings||[]).find(x=>x.id===id)||{}}
 function gbRowProfit(row){
@@ -3958,7 +4005,7 @@ function openCommissionRules(){
 function bindPage(){
  $("qSellerSales")?.addEventListener("click",openSellerSalesQuick);$("attReq")?.addEventListener("click",openSellerSalesQuick);$("attLate")?.addEventListener("click",()=>openReceivables("late"));
  $("accountingPaySeller")?.addEventListener("click",openSellerFinanceSummary);
- $('manageSellerPrices')?.addEventListener('click',openSellerPricesManager);$('openCommissionRules')?.addEventListener('click',openCommissionRules); $('cleanOrphans')?.addEventListener('click',cleanOrphanSellerRequests);
+ $('manageSellerPrices')?.addEventListener('click',openSellerPricesManager);$('openCommissionRules')?.addEventListener('click',openCommissionRules);$('openLegacySales')?.addEventListener('click',()=>openLegacySales()); $('cleanOrphans')?.addEventListener('click',cleanOrphanSellerRequests);
   $('reportsMonth')?.addEventListener('change',e=>{if(/^\d{4}-\d{2}$/.test(e.target.value)){financeMonthKey=e.target.value;go('reports')}}); $('reportsSeeSales')?.addEventListener('click',()=>go('sales'));
  document.querySelectorAll('[data-approve-request]').forEach(b=>b.onclick=()=>approveSellerRequest(b.dataset.approveRequest));
  const sellerToggle=$('sellerAdminToggle');if(sellerToggle)sellerToggle.onclick=()=>{const box=$('sellerAdminContent');box.style.display=box.style.display==='none'?'block':'none'};
