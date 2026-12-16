@@ -1205,16 +1205,19 @@ const renderClientMatches=()=>{const q=($('sellerClientSearch')?.value||'').trim
   const k=keep||{},list=clients.filter(c=>isClientActive(c)).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));let its=[{name:'',qty:'1',price:''}];
   const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   openModal('Lançar venda antiga',`<div class="form"><div class="stock-entry-preview" style="color:#f5b324;margin-bottom:10px">Use para passar vendas que você já fez e anotou no WhatsApp/caderno. Vai para aprovação do administrador. <b>Essas vendas não contam para comissão nem bônus.</b></div>
-  <div class="field"><label>Data da venda</label><input type="date" id="slDate" value="${k.date||iso(new Date())}" max="${iso(new Date())}"></div>
+  <div class="field"><label>Data da venda</label><input type="date" id="slDate" value="${k.date||iso(new Date())}" max="${iso(new Date())}"></div>${lgDateBar("slDate")}
   <div id="slClientBox"></div><div class="field" id="slPhoneWrap" style="display:none"><label>WhatsApp do cliente novo (opcional)</label><input id="slNewPhone" inputmode="tel"></div>
   <h3 style="margin:8px 0 6px">O que foi vendido</h3><div id="slItems"></div><button type="button" class="secondary" id="slAdd" style="width:100%;margin-bottom:12px">＋ Outro item</button><div id="slTotal"></div>
   <div class="row"><div class="field"><label>Quanto já pagou? (R$)</label><input id="slPaid" inputmode="decimal" placeholder="0 = fiado"></div><div class="field"><label>Forma</label><select id="slMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div>
-  <div class="actions"><button type="button" class="primary" id="slSend">Enviar para aprovação</button></div></div>`);
-  const draw=()=>{$('slItems').innerHTML=its.map((it,i)=>`<div class="item" style="display:grid;gap:8px;margin-bottom:8px;min-width:0"><div class="field" style="margin:0"><input data-sl="name" data-i="${i}" placeholder="O que vendeu? Ex.: Pastel" value="${esc(it.name)}"></div><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-sl="qty" data-i="${i}" inputmode="decimal" placeholder="Qtd" value="${esc(it.qty)}"></div><div class="field" style="margin:0;min-width:0"><input data-sl="price" data-i="${i}" inputmode="decimal" placeholder="Valor un." value="${esc(it.price)}"></div><button type="button" class="secondary" data-sldel="${i}" aria-label="Remover">🗑</button></div></div>`).join('')};
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-2px 0 12px"><button type="button" class="secondary" id="slPayAll">✔ Pagou tudo</button><button type="button" class="secondary" id="slPayNone">Fiado (nada)</button></div><div class="actions"><button type="button" class="primary" id="slSend">Enviar para aprovação</button></div></div>`);
+  const KN=new Map();catalog.forEach(p=>KN.set(lgN(p.name),{name:p.name,price:numBR(p.price)}));own.filter(x=>x.legacy).slice().reverse().forEach(x=>(x.items||[]).forEach(i=>{if(i.avulso&&i.name)KN.set(lgN(i.name),{name:i.name,price:numBR(i.price)})}));
+  const draw=()=>{$('slItems').innerHTML=its.map((it,i)=>`<div class="item" style="display:grid;gap:8px;margin-bottom:8px;min-width:0"><div class="field" style="margin:0"><input data-sl="name" data-i="${i}" placeholder="O que vendeu? Ex.: Pastel" value="${esc(it.name)}" list="slNames" autocomplete="off"></div><div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-sl="qty" data-i="${i}" inputmode="decimal" placeholder="Qtd" value="${esc(it.qty)}"></div><div class="field" style="margin:0;min-width:0"><input data-sl="price" data-i="${i}" inputmode="decimal" placeholder="Valor un." value="${esc(it.price)}"></div><button type="button" class="secondary" data-sldel="${i}" aria-label="Remover">🗑</button></div></div>`).join('')+`<datalist id="slNames">${[...KN.values()].map(n=>`<option value="${esc(n.name)}">`).join('')}</datalist>`};
   const tot=()=>{const t=its.reduce((a,x)=>a+numBR(x.qty)*numBR(x.price),0),p=numBR($('slPaid').value);$('slTotal').innerHTML=`<div class="stock-entry-card" style="margin-bottom:10px"><small style="color:var(--muted)">Total</small><div style="font-size:26px;font-weight:900;color:var(--primary)">${money(t)}</div><small>${t>0?(p>=t-0.009?'Pago':'Fica devendo '+money(Math.max(0,t-p))):''}</small></div>`};
   draw();tot();
   const root=$('modalRoot').querySelector('.modal');
-  root.addEventListener('input',e=>{const t=e.target;if(t.dataset.sl){its[+t.dataset.i][t.dataset.sl]=t.value;tot()}else if(t.id==='slPaid')tot()});
+  lgBindDate(root,'slDate');
+  root.addEventListener('input',e=>{const t=e.target;if(t.dataset.sl){const i=+t.dataset.i,it=its[i];it[t.dataset.sl]=t.value;if(t.dataset.sl==='name'){const kn=KN.get(lgN(t.value));if(kn&&kn.price>0&&(!numBR(it.price)||it.auto)){it.price=lgFmt(kn.price);it.auto=true;root.querySelector(`[data-sl=price][data-i="${i}"]`).value=it.price}else if(!kn&&it.auto){it.price='';it.auto=false;root.querySelector(`[data-sl=price][data-i="${i}"]`).value=''}}else if(t.dataset.sl==='price')it.auto=false;tot()}else if(t.id==='slPaid')tot()});
+  $('slPayAll').onclick=()=>{$('slPaid').value=lgFmt(its.reduce((a,x)=>a+numBR(x.qty)*numBR(x.price),0));tot()};$('slPayNone').onclick=()=>{$('slPaid').value='';tot()};
   root.addEventListener('click',e=>{const d=e.target.closest('[data-sldel]');if(d){its.splice(+d.dataset.sldel,1);if(!its.length)its.push({name:'',qty:'1',price:''});draw();tot()}});
   const picker=gbClientPicker($('slClientBox'),list,k.client,v=>{$('slPhoneWrap').style.display=v.isNew?'':'none'});
   $('slAdd').onclick=()=>{its.push({name:'',qty:'1',price:''});draw()};
@@ -1345,7 +1348,7 @@ async function cleanOrphanSellerRequests(){
   toast(`${list.length} registro(s) removido(s) dos vendedores.`);
  }catch(e){console.error(e);toast("Não consegui limpar. Verifique as regras do Firebase (admin precisa poder apagar sellerRequests).")}
 }
-function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openLegacySales"><span class="more-icon">🕘</span><b>Lançar vendas antigas</b><small>Passar vendas do WhatsApp/caderno, sem cadastrar produto (temporário)</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.4</small></div></div>`}
+function morePage(){return `<div class="page"><div class="head"><div><h1>Mais</h1><p>Ferramentas e gestão do Grupo Bernardo</p></div></div><div class="more-grid"><button class="more-card" data-go-page="finance"><span class="more-icon">▥</span><b>Financeiro</b><small>Receitas, despesas e resultado</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="accounting"><span class="more-icon">▤</span><b>Contabilidade</b><small>Obrigações, impostos e retirada mensal</small><span class="more-arrow">›</span></button><button class="more-card" id="cleanOrphans"><span class="more-icon">⌫</span><b>Limpar vendas excluídas</b><small>Remove do painel dos vendedores as vendas que você já apagou</small><span class="more-arrow">›</span></button><button class="more-card" id="manageSellerPrices"><span class="more-icon">＄</span><b>Preços por vendedor</b><small>Defina um preço diferente para cada produto e vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="production"><span class="more-icon">🍰</span><b>Produção</b><small>Ingredientes, receitas e custo por unidade</small><span class="more-arrow">›</span></button><button class="more-card" id="openLegacySales"><span class="more-icon">🕘</span><b>Lançar vendas antigas</b><small>Passar vendas do WhatsApp/caderno, sem cadastrar produto (temporário)</small><span class="more-arrow">›</span></button><button class="more-card" id="openCommissionRules"><span class="more-icon">％</span><b>Comissão da equipe</b><small>Salário fixo, % e base de cálculo de cada vendedor</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="purchases"><span class="more-icon">▣</span><b>Compras</b><small>Entradas e histórico de compras</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="reports"><span class="more-icon">⌁</span><b>Relatório</b><small>Acompanhe o desempenho do negócio</small><span class="more-arrow">›</span></button><button class="more-card" data-go-page="settings"><span class="more-icon">⚙</span><b>Configurações</b><small>Preferências e conta</small><span class="more-arrow">›</span></button></div><div class="more-brand"><img src="${window.GB_LOGO}" alt="Grupo Bernardo Alimentos"><span>Seu negócio, em boas mãos.</span><small>GRUPO BERNARDO ALIMENTOS · V4.9.6</small></div></div>`}
 
 function reportsPage(){
  const [year,month]=financeMonthKey.split("-").map(Number);
@@ -1486,7 +1489,7 @@ function accountingPage(){
  <div class="analysis-card" style="margin-top:14px"><div class="section-title"><b>Calendário fiscal de referência</b></div><div class="item"><div class="avatar">▦</div><div class="item-main"><b>DAS mensal do MEI</b><small>Vencimento usual no dia 20. Confirme o documento e eventuais alterações oficiais.</small></div><strong>${daysDas===0?'Hoje':`em ${daysDas} dia(s)`}</strong></div><div class="item"><div class="avatar">▤</div><div class="item-main"><b>DASN-SIMEI anual</b><small>Prazo usual até 31 de maio, relativo ao ano-calendário anterior.</small></div><strong>em ${daysAnnual} dia(s)</strong></div><p style="font-size:12px;color:var(--muted);line-height:1.5">Este calendário é orientativo, não consulta automaticamente o portal da Receita e não substitui contador ou confirmação oficial.</p></div>
  <div class="finance-actions"><button class="finance-option" data-go-page="finance"><b>💵 Abrir Financeiro</b><small>Consultar recebimentos, despesas e contas.</small></button><button class="finance-option" id="accountingPaySeller"><b>👤 Pagar vendedor e gerar recibo PDF</b><small>Registrar salário, comissão e bônus pagos aos vendedores e imprimir o recibo.</small></button><button class="finance-option" data-go-page="reports"><b>📊 Abrir Relatórios</b><small>Conferir vendas e resultados por período.</small></button></div></div>`;
 }
-function render(){if(!uid||isSeller())return;const v=$("view");if(page==="home")v.innerHTML=home();if(page==="sales")v.innerHTML=sales();if(page==="clients")v.innerHTML=clients();if(page==="stock")v.innerHTML=stock();if(page==="purchases")v.innerHTML=purchases();if(page==="finance")v.innerHTML=finance();if(page==="accounting")v.innerHTML=accountingPage();if(page==="more")v.innerHTML=morePage();if(page==="reports")v.innerHTML=reportsPage();if(page==="settings")v.innerHTML=finance();if(page==="production")v.innerHTML=productionPage();bindPage();bindProduction();prBanner();bindPrivacy();document.querySelectorAll('[data-go-page]').forEach(b=>b.onclick=()=>go(b.dataset.goPage))}
+function render(){if(!uid||isSeller())return;const v=$("view");if(page==="home")v.innerHTML=home();if(page==="sales")v.innerHTML=sales();if(page==="clients")v.innerHTML=clients();if(page==="stock")v.innerHTML=stock();if(page==="purchases")v.innerHTML=purchases();if(page==="finance")v.innerHTML=finance();if(page==="accounting")v.innerHTML=accountingPage();if(page==="more")v.innerHTML=morePage();if(page==="reports")v.innerHTML=reportsPage();if(page==="settings")v.innerHTML=finance();if(page==="production")v.innerHTML=productionPage();bindPage();bindProduction();prBanner();try{window.__lgRefresh&&window.__lgRefresh()}catch(e){}bindPrivacy();document.querySelectorAll('[data-go-page]').forEach(b=>b.onclick=()=>go(b.dataset.goPage))}
 function monthBounds(ref=now()){
  const start=new Date(ref.getFullYear(),ref.getMonth(),1);start.setHours(0,0,0,0);
  const end=new Date(ref.getFullYear(),ref.getMonth()+1,1);end.setHours(0,0,0,0);
@@ -3643,7 +3646,7 @@ function openSellerSalesQuick(){
 }
 /* ===== V4.9.1 · Produção profissional: ingredientes com estoque, receitas, produção com cronômetro ===== */
 const PR_UNITS={kg:{f:1000,base:"g",label:"kg"},g:{f:1,base:"g",label:"g"},L:{f:1000,base:"ml",label:"litro"},ml:{f:1,base:"ml",label:"ml"},un:{f:1,base:"un",label:"unidade"},duzia:{f:12,base:"un",label:"dúzia"}};
-let prTab="prod",prDraft=null;
+let prTab="prod",prDraft=null,prIngQ="";
 const prR2=v=>Math.round((Number(v)||0)*100)/100;
 const prR4=v=>Math.round((Number(v)||0)*10000)/10000;
 const prN=(v,d=2)=>Number(v||0).toLocaleString("pt-BR",{maximumFractionDigits:d});
@@ -3654,7 +3657,6 @@ const prClock=s=>{s=Math.max(0,Math.floor(Number(s)||0));return [Math.floor(s/36
 const prDur=s=>{s=Math.max(0,Math.round(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${String(m).padStart(2,"0")}min`:m?`${m}min ${String(s%60).padStart(2,"0")}s`:`${s}s`};
 function prFmtQty(base,q){q=Number(q)||0;if(base==="g")return Math.abs(q)>=1000?`${prN(q/1000)} kg`:`${prN(q)} g`;if(base==="ml")return Math.abs(q)>=1000?`${prN(q/1000)} L`:`${prN(q)} ml`;return `${prN(q)} un`}
 function prCostLabel(g){const c=Number(g.costPerBase)||0;return g.base==="g"?`${money(c*1000)}/kg`:g.base==="ml"?`${money(c*1000)}/litro`:`${money(c)}/un`}
-const prLow=g=>numBR(g.stock)<=numBR(g.minStock);
 function prCalc(r){
  let ing=0,missing=false;
  (r.items||[]).forEach(it=>{const g=prIng(it.ingId);if(!g){missing=true;return}ing+=numBR(it.qty)*(PR_UNITS[it.unit]||PR_UNITS[g.base]).f*(Number(g.costPerBase)||0)});
@@ -3668,20 +3670,19 @@ const prRunning=()=>(data.productions||[]).filter(x=>x.status==="running").sort(
 /* plano de uma produção: o que será consumido */
 function prPlan(snap,batches,useIngs){
  const need=[];let ingCost=0;
- (snap.items||[]).forEach(it=>{const g=prIng(it.ingId);if(!g)return;const q=numBR(it.qty)*(PR_UNITS[it.unit]||PR_UNITS[g.base]).f*batches,cost=q*(Number(g.costPerBase)||0);ingCost+=cost;need.push({ingId:g.id,name:g.name,base:g.base,qty:q,cost,have:numBR(g.stock),short:q>numBR(g.stock)+1e-9})});
+ (snap.items||[]).forEach(it=>{const g=prIng(it.ingId);if(!g)return;const q=numBR(it.qty)*(PR_UNITS[it.unit]||PR_UNITS[g.base]).f*batches,cost=q*(Number(g.costPerBase)||0);ingCost+=cost;need.push({ingId:g.id,name:g.name,base:g.base,qty:q,cost})});
  return {need,ingCost,units:numBR(snap.yieldQty)*batches};
 }
 function prSnap(r){return {name:r.name,emoji:r.emoji||"🍰",productId:r.productId||"",items:(r.items||[]).map(i=>({ingId:i.ingId,qty:numBR(i.qty),unit:i.unit})),yieldQty:numBR(r.yieldQty),hourRate:numBR(r.hourRate),laborMin:numBR(r.laborMin),extraCost:numBR(r.extraCost),packCost:numBR(r.packCost)}}
 function prRunCard(p){
  const plan=prPlan(p.snap,p.batches);
- return `<div class="item" style="display:grid;gap:10px;border-color:#927018;background:linear-gradient(180deg,#1b1608,#141414)"><div style="display:flex;align-items:center;gap:10px"><div class="avatar">${esc(p.snap.emoji||"🍰")}</div><div class="item-main"><b>${esc(p.recipeName)}</b><small>${prN(p.batches,0)} receita(s) • rende ${prN(plan.units,0)} un • iniciado às ${new Date(p.startedMs).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</small></div></div><div data-pr-start="${p.startedMs}" style="font-size:42px;font-weight:900;letter-spacing:2px;text-align:center;color:#f7c948;font-variant-numeric:tabular-nums">${prClock((Date.now()-p.startedMs)/1000)}</div>${plan.need.some(n=>n.short)?`<small style="color:#ff6b6b">⚠ Estoque insuficiente de: ${esc(plan.need.filter(n=>n.short).map(n=>n.name).join(", "))}</small>`:""}<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><button class="primary" data-pr-finish="${p.id}">✔ Concluir produção</button><button class="secondary" data-pr-cancel="${p.id}" style="color:#ff6b6b">Cancelar</button></div></div>`;
+ return `<div class="item" style="display:grid;gap:10px;border-color:#927018;background:linear-gradient(180deg,#1b1608,#141414)"><div style="display:flex;align-items:center;gap:10px"><div class="avatar">${esc(p.snap.emoji||"🍰")}</div><div class="item-main"><b>${esc(p.recipeName)}</b><small>${prN(p.batches,0)} receita(s) • rende ${prN(plan.units,0)} un • iniciado às ${new Date(p.startedMs).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</small></div></div><div data-pr-start="${p.startedMs}" style="font-size:42px;font-weight:900;letter-spacing:2px;text-align:center;color:#f7c948;font-variant-numeric:tabular-nums">${prClock((Date.now()-p.startedMs)/1000)}</div><div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><button class="primary" data-pr-finish="${p.id}">✔ Concluir produção</button><button class="secondary" data-pr-cancel="${p.id}" style="color:#ff6b6b">Cancelar</button></div></div>`;
 }
 function productionPage(){
  const ings=(data.ingredients||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
  const recs=(data.recipes||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
  const stale=recs.filter(r=>{const c=prCalc(r);return c.prod&&Math.abs(numBR(c.prod.cost)-c.unit)>0.005});
- const lowIngs=ings.filter(prLow);
- const tabs=`<div class="tabs"><button data-pr-tab="prod" class="${prTab==="prod"?"active":""}">⏱ Produção${prRunning().length?` (${prRunning().length})`:""}</button><button data-pr-tab="recipes" class="${prTab==="recipes"?"active":""}">🍰 Receitas (${recs.length})</button><button data-pr-tab="ings" class="${prTab==="ings"?"active":""}">🧺 Ingredientes (${ings.length})</button></div>`;
+  const tabs=`<div class="tabs"><button data-pr-tab="prod" class="${prTab==="prod"?"active":""}">⏱ Produção${prRunning().length?` (${prRunning().length})`:""}</button><button data-pr-tab="recipes" class="${prTab==="recipes"?"active":""}">🍰 Receitas (${recs.length})</button><button data-pr-tab="ings" class="${prTab==="ings"?"active":""}">🧺 Ingredientes (${ings.length})</button></div>`;
  let body="";
  if(prTab==="prod"){
   const run=prRunning(),done=(data.productions||[]).filter(x=>x.status==="done").sort((a,b)=>b.endedMs-a.endedMs);
@@ -3689,7 +3690,6 @@ function productionPage(){
   const units=mine.reduce((a,x)=>a+numBR(x.actualUnits),0),secs=mine.reduce((a,x)=>a+numBR(x.durationSec),0),cost=mine.reduce((a,x)=>a+numBR(x.totalCost),0);
   body=`<button class="primary" id="prStart" style="width:100%;margin-bottom:12px">▶ Iniciar produção</button>
   ${run.length?`<div class="list" style="margin-bottom:14px">${run.map(prRunCard).join("")}</div>`:`<div class="empty" style="margin-bottom:14px">Nenhuma produção em andamento. Toque em “Iniciar produção” para começar o cronômetro.</div>`}
-  ${lowIngs.length?`<div class="item" style="margin-bottom:12px;border-color:#f5b324"><div class="avatar">🧺</div><div class="item-main"><b>${lowIngs.length} ingrediente(s) acabando</b><small>${esc(lowIngs.slice(0,4).map(g=>g.name).join(", "))}${lowIngs.length>4?"…":""}</small></div><button class="secondary" data-pr-tab="ings" style="padding:9px 12px">Ver</button></div>`:""}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px"><div class="item"><div class="item-main"><small>Produzido no mês</small><b>${prN(units,0)} un</b></div></div><div class="item"><div class="item-main"><small>Tempo produzindo</small><b>${prDur(secs)}</b></div></div><div class="item"><div class="item-main"><small>Custo médio/un</small><b>${units>0?money(cost/units):"—"}</b></div></div></div>
   <h3 style="margin:4px 0 8px">Histórico</h3><div class="list">${done.length?done.slice(0,40).map(x=>`<div class="item" data-pr-done="${x.id}" style="cursor:pointer"><div class="avatar">${esc(x.snap?.emoji||"🍰")}</div><div class="item-main"><b>${esc(x.recipeName)}</b><small>${new Date(x.endedMs).toLocaleDateString("pt-BR")} • ${prN(x.actualUnits,0)} un • ${prDur(x.durationSec)}</small></div><div style="text-align:right"><b>${money(x.unitCost)}/un</b><small style="display:block;color:var(--muted)">${money(x.totalCost)}</small></div></div>`).join(""):`<div class="empty">Nenhuma produção concluída ainda.</div>`}</div>`;
  }else if(prTab==="recipes"){
@@ -3697,13 +3697,13 @@ function productionPage(){
   (stale.length?`<div class="item" style="margin-bottom:12px;border-color:#f5b324"><div class="avatar">⚠</div><div class="item-main"><b>${stale.length} produto(s) com custo desatualizado</b><small>O custo da receita mudou (preço de ingrediente, hora de trabalho…).</small></div><button class="secondary" id="prSyncAll" style="padding:9px 12px">Atualizar</button></div>`:"")+
   `<div class="list">${recs.length?recs.map(r=>{const c=prCalc(r);return `<div class="item" data-pr-recipe="${r.id}" style="cursor:pointer"><div class="avatar">${esc(r.emoji||"🍰")}</div><div class="item-main"><b>${esc(r.name)}</b><small>Rende ${prN(c.y,0)} un • custo ${money(c.unit)}/un • venda ${c.price?money(c.price):"—"}</small></div><div style="text-align:right;display:grid;gap:3px">${c.price?`<b style="color:${c.profit>=0?"#35c76f":"#ff6b6b"}">${money(c.profit)}</b>`:""}${prBadge(c.margin,c.price)}</div></div>`}).join(""):`<div class="empty">Nenhuma receita ainda. Cadastre os ingredientes e depois crie a receita para ver o custo de cada doce.</div>`}</div>`;
  }else{
-  body=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><button class="primary" id="prMarket">🛒 Modo mercado${mkCart.length?` (${mkCart.length})`:""}</button><button class="secondary" id="prNewIng">＋ Novo ingrediente</button></div><div class="list">${ings.length?ings.map(g=>{const used=recs.filter(r=>(r.items||[]).some(i=>i.ingId===g.id)).length,low=prLow(g);return `<div class="item" data-pr-ing="${g.id}" style="cursor:pointer"><div class="avatar">🧺</div><div class="item-main"><b>${esc(g.name)}</b><small>${prCostLabel(g)} • usado em ${used} receita(s)</small></div><div style="text-align:right"><b style="color:${low?"#ff6b6b":"inherit"}">${prFmtQty(g.base,g.stock)}</b><small style="display:block;color:${low?"#ff6b6b":"var(--muted)"}">${numBR(g.stock)<=0?"Sem estoque":low?"Acabando":"em estoque"}</small></div></div>`}).join(""):`<div class="empty">Cadastre os ingredientes com o preço que você pagou. Ex.: frango 1 kg por R$ 19,98.</div>`}</div>`;
+  body=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="primary" id="prMarket">🛒 Modo mercado${mkCart.length?` (${mkCart.length})`:""}</button><button class="secondary" id="prNewIng">＋ Novo ingrediente</button></div>${ings.length>5?`<input id="prIngSearch" placeholder="🔎 Buscar ingrediente…" autocomplete="off" value="${esc(prIngQ)}" style="width:100%;margin-bottom:10px">`:""}<div class="list" id="prIngList">${ings.length?ings.map(g=>{const used=recs.filter(r=>(r.items||[]).some(i=>i.ingId===g.id)).length,hh=g.history||[],prevC=hh.length>1?Number(hh[hh.length-2].costPerBase)||0:0,ch=prevC>0?((Number(g.costPerBase)||0)-prevC)/prevC*100:0,last=hh.length?new Date(hh[hh.length-1].at):null,hide=prIngQ&&!mkNorm(g.name).includes(mkNorm(prIngQ));return `<div class="item" data-pr-ing="${g.id}" data-nm="${esc(mkNorm(g.name))}" style="cursor:pointer;${hide?"display:none":""}"><div class="avatar">🧺</div><div class="item-main"><b>${esc(g.name)}</b><small>usado em ${used} receita(s)${last?` • preço de ${last.toLocaleDateString("pt-BR")}`:""}</small></div><div style="text-align:right"><b>${prCostLabel(g)}</b>${Math.abs(ch)>=0.5?`<small style="display:block;color:${ch>0?"#ff6b6b":"#35c76f"}">${ch>0?"▲":"▼"} ${prN(Math.abs(ch),1)}%</small>`:""}</div></div>`}).join(""):`<div class="empty">Cadastre os ingredientes com o preço que você pagou. Ex.: farinha de trigo 25 kg por R$ 120,00. Só o preço importa, não tem controle de estoque.</div>`}</div>`;
  }
  return `<div class="page"><div class="head"><div><h1>Produção</h1><p>Cronômetro, ingredientes, receitas e custo de cada doce</p></div></div>${tabs}${body}</div>`;
 }
 function bindProduction(){
  document.querySelectorAll("[data-pr-tab]").forEach(b=>b.onclick=()=>{prTab=b.dataset.prTab;render()});
- $("prNewIng")?.addEventListener("click",()=>prOpenIng());$("prMarket")?.addEventListener("click",mkOpen);
+ $("prNewIng")?.addEventListener("click",()=>prOpenIng());$("prIngSearch")?.addEventListener("input",e=>{prIngQ=e.target.value;const q=mkNorm(prIngQ);document.querySelectorAll("#prIngList [data-pr-ing]").forEach(r=>r.style.display=!q||r.dataset.nm.includes(q)?"":"none")});$("prMarket")?.addEventListener("click",mkOpen);
  $("prNewRecipe")?.addEventListener("click",()=>prOpenRecipe());
  $("prStart")?.addEventListener("click",prOpenStart);
  document.querySelectorAll("[data-pr-ing]").forEach(b=>b.onclick=()=>prOpenIng(b.dataset.prIng));
@@ -3727,16 +3727,14 @@ setInterval(()=>{document.querySelectorAll("[data-pr-start]").forEach(el=>{el.te
 
 /* ---------- Ingredientes ---------- */
 function prOpenIng(id){
- const g=id?prIng(id):null,lu=g?.lastUnit||"kg",lf=(PR_UNITS[lu]||PR_UNITS.kg).f;
+ const g=id?prIng(id):null,lu=g?.lastUnit||"kg";
  openModal(g?"Editar ingrediente":"Novo ingrediente",`<div class="form">
  <div class="field"><label>Nome</label><input id="prgName" value="${esc(g?.name||"")}" placeholder="Ex.: Frango, Farinha de trigo"></div>
- <div class="stock-entry-card"><b style="display:block;margin-bottom:6px">Quanto você pagou</b><small style="color:var(--muted);display:block;margin-bottom:10px">Ex.: 1 kg por R$ 19,98. Define o custo por kg/litro/unidade.</small>
+ <div class="stock-entry-card"><b style="display:block;margin-bottom:6px">Quanto você pagou</b><small style="color:var(--muted);display:block;margin-bottom:10px">Ex.: 25 kg por R$ 120,00. Quando comprar de novo por outro preço, é só trocar aqui: as receitas recalculam sozinhas.</small>
  <div class="row"><div class="field"><label>Quantidade</label><input id="prgQty" inputmode="decimal" value="${g?prN(g.lastQty,3).replace(/\./g,""):""}" placeholder="1"></div><div class="field"><label>Unidade</label><select id="prgUnit">${prUnitOpts(null,lu)}</select></div></div>
  <div class="field"><label>Valor total pago (R$)</label><input id="prgPrice" inputmode="decimal" value="${g?String(g.lastPrice).replace(".",","):""}" placeholder="19,98"></div><div id="prgPreview" class="stock-entry-preview"></div></div>
- <div class="row"><div class="field"><label>Estoque atual</label><input id="prgStock" inputmode="decimal" value="${g?prN(numBR(g.stock)/lf,3).replace(/\./g,""):""}" placeholder="0"></div><div class="field"><label>Avisar abaixo de</label><input id="prgMin" inputmode="decimal" value="${g&&numBR(g.minStock)?prN(numBR(g.minStock)/lf,3).replace(/\./g,""):""}" placeholder="0"></div></div>
- <small style="color:var(--muted)">Estoque e aviso na mesma unidade escolhida acima.</small>
- <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="prgSave">Salvar ingrediente</button></div>
- ${g?`<button type="button" class="secondary" id="prgBuy" style="width:100%;margin-top:8px">🛒 Comprei mais (entrada no estoque)</button><button type="button" class="secondary" id="prgDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir ingrediente</button>${(g.history||[]).length>1?`<h3 style="margin:16px 0 6px">Histórico de preços</h3>${(g.history||[]).slice().reverse().slice(0,10).map(h=>`<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${prCostLabel({base:g.base,costPerBase:h.costPerBase})}</b><small>${new Date(h.at).toLocaleDateString("pt-BR")}${h.kind==="compra"?" • compra":""}${h.store?" • "+esc(h.store):""}</small></div></div>`).join("")}`:""}`:""}
+  <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="prgSave">Salvar ingrediente</button></div>
+ ${g?`<button type="button" class="secondary" id="prgDel" style="width:100%;margin-top:8px;color:#ff6b6b">Excluir ingrediente</button>${(g.history||[]).length>1?`<h3 style="margin:16px 0 6px">Histórico de preços</h3>${(g.history||[]).slice().reverse().slice(0,10).map(h=>`<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${prCostLabel({base:g.base,costPerBase:h.costPerBase})}</b><small>${new Date(h.at).toLocaleDateString("pt-BR")}${h.kind==="compra"?" • mercado":""}${h.store?" • "+esc(h.store):""}</small></div></div>`).join("")}`:""}`:""}
  </div>`);
  const prev=()=>{const q=numBR($("prgQty").value),p=numBR($("prgPrice").value),u=PR_UNITS[$("prgUnit").value];$("prgPreview").textContent=q>0&&p>0?`Custo: ${prCostLabel({base:u.base,costPerBase:p/(q*u.f)})}`:"O custo por kg/litro/unidade aparece aqui."};
  ["prgQty","prgPrice","prgUnit"].forEach(i=>$(i).addEventListener("input",prev));prev();
@@ -3747,31 +3745,13 @@ function prOpenIng(id){
   const cpb=p/(q*u.f),btn=$("prgSave");btn.disabled=true;
   try{
    const hist=(g?.history||[]).slice();if(!g||Math.abs((Number(g.costPerBase)||0)-cpb)>1e-9)hist.push({at:new Date().toISOString(),price:prR2(p),qty:q,unit:uk,costPerBase:cpb});
-   const payload={name,base:u.base,costPerBase:cpb,lastQty:q,lastUnit:uk,lastPrice:prR2(p),stock:numBR($("prgStock").value)*u.f,minStock:numBR($("prgMin").value)*u.f,history:hist.slice(-60)};
+   const payload={name,base:u.base,costPerBase:cpb,lastQty:q,lastUnit:uk,lastPrice:prR2(p),history:hist.slice(-60)};
    if(g)await updateDoc(doc(col("ingredients"),g.id),payload);else await addDoc(col("ingredients"),{...payload,createdByUid:uid,createdAt:serverTimestamp()});
    closeModal();toast("Ingrediente salvo!");
   }catch(e){console.error(e);toast("Não foi possível salvar. "+(e.code==="permission-denied"?"Falta liberar a coleção 'ingredients' nas regras do Firebase.":"Verifique a conexão."));btn.disabled=false}
  };
- $("prgBuy")&&($("prgBuy").onclick=()=>prOpenBuy(g.id));
  $("prgDel")&&($("prgDel").onclick=async()=>{const used=(data.recipes||[]).filter(r=>(r.items||[]).some(i=>i.ingId===g.id));if(!confirm(used.length?`“${g.name}” é usado em ${used.length} receita(s). Excluir deixa essas receitas com custo incompleto. Excluir mesmo assim?`:`Excluir “${g.name}”?`))return;try{await deleteDoc(doc(col("ingredients"),g.id));closeModal();toast("Ingrediente excluído.")}catch(e){console.error(e);toast("Não foi possível excluir.")}});
 }
-function prOpenBuy(id){
- const g=prIng(id);if(!g)return;
- openModal(`Comprei: ${esc(g.name)}`,`<div class="form"><div class="stock-entry-card"><small style="color:var(--muted)">Em estoque agora: <b>${prFmtQty(g.base,g.stock)}</b> • custo atual ${prCostLabel(g)}</small></div>
- <div class="row"><div class="field"><label>Quantidade comprada</label><input id="prbQty" inputmode="decimal" placeholder="1"></div><div class="field"><label>Unidade</label><select id="prbUnit">${prUnitOpts(g.base,PR_UNITS[g.lastUnit]&&PR_UNITS[g.lastUnit].base===g.base?g.lastUnit:g.base)}</select></div></div>
- <div class="field"><label>Valor total pago (R$)</label><input id="prbPrice" inputmode="decimal" placeholder="19,98"></div><div id="prbPreview" class="stock-entry-preview"></div>
- <div class="actions"><button type="button" class="primary" id="prbSave">Registrar compra</button></div></div>`);
- const prev=()=>{const q=numBR($("prbQty").value),p=numBR($("prbPrice").value),u=PR_UNITS[$("prbUnit").value];if(q>0&&p>0){const qb=q*u.f,st=Math.max(0,numBR(g.stock)),ncpb=st>0?(st*numBR(g.costPerBase)+p)/(st+qb):p/qb;$("prbPreview").innerHTML=`Entram <b>${prFmtQty(g.base,qb)}</b> • novo custo médio <b>${prCostLabel({base:g.base,costPerBase:ncpb})}</b>`}else $("prbPreview").textContent="O novo custo médio aparece aqui."};
- ["prbQty","prbPrice","prbUnit"].forEach(i=>$(i).addEventListener("input",prev));
- $("prbSave").onclick=async()=>{
-  const q=numBR($("prbQty").value),p=numBR($("prbPrice").value),uk=$("prbUnit").value,u=PR_UNITS[uk];if(q<=0||p<=0)return toast("Informe quantidade e valor pago.");
-  const btn=$("prbSave");btn.disabled=true;
-  try{await runTransaction(db,async tx=>{const ref=doc(col("ingredients"),g.id),s=await tx.get(ref);if(!s.exists())throw new Error("Ingrediente não encontrado.");const f=s.data(),qb=q*u.f,st=Math.max(0,numBR(f.stock)),ncpb=st>0?(st*numBR(f.costPerBase)+p)/(st+qb):p/qb;const hist=(f.history||[]).concat([{at:new Date().toISOString(),price:prR2(p),qty:q,unit:uk,costPerBase:ncpb,kind:"compra"}]).slice(-60);tx.update(ref,{stock:numBR(f.stock)+qb,costPerBase:ncpb,lastQty:q,lastUnit:uk,lastPrice:prR2(p),history:hist})});
-   await logAction("Compra de ingrediente",`${g.name} • +${q} ${PR_UNITS[uk].label} • ${money(p)}`);closeModal();toast("Compra registrada e estoque atualizado!")}
-  catch(e){console.error(e);toast("Não foi possível registrar a compra.");btn.disabled=false}
- };
-}
-
 
 /* ---------- Modo mercado: carrinho de compras de ingredientes ---------- */
 let mkCart=[];try{mkCart=JSON.parse(localStorage.getItem("gbMarketCart")||"[]")}catch(e){mkCart=[]}
@@ -3781,18 +3761,18 @@ const mkFind=name=>(data.ingredients||[]).find(g=>mkNorm(g.name)===mkNorm(name))
 function mkOpen(){
  let store="";try{store=localStorage.getItem("gbMarketStore")||""}catch(e){}
  openModal("🛒 Compras no mercado",`<div class="form">
- <small style="color:var(--muted);display:block;margin-bottom:10px">Vá anotando o que colocar no carrinho, com o preço da etiqueta. No fim, toque em “Dar entrada” e tudo entra no estoque. O que ainda não estiver cadastrado é cadastrado na hora.</small>
+ <small style="color:var(--muted);display:block;margin-bottom:10px">Vá anotando o que colocar no carrinho, com o preço da etiqueta. No fim, toque em “Atualizar preços”: os preços dos ingredientes são atualizados e o custo das receitas recalcula. O que ainda não estiver cadastrado é cadastrado na hora. Não há controle de estoque.</small>
  <div class="field"><label>Mercado (opcional)</label><input id="mkStore" value="${esc(store)}" placeholder="Ex.: Atacadão"></div>
  <div class="stock-entry-card"><div class="field"><label>Produto</label><input id="mkName" list="mkList" autocomplete="off" placeholder="Digite ou escolha. Ex.: Frango"><datalist id="mkList">${(data.ingredients||[]).map(g=>`<option value="${esc(g.name)}">`).join("")}</datalist><small id="mkHint" style="color:var(--muted)"></small></div>
  <div class="row"><div class="field"><label>Quantidade</label><input id="mkQty" inputmode="decimal" placeholder="1"></div><div class="field"><label>Unidade</label><select id="mkUnit">${prUnitOpts(null,"kg")}</select></div></div>
  <div class="field"><label>Valor pago por essa quantidade (R$)</label><input id="mkPrice" inputmode="decimal" placeholder="19,98"></div><div id="mkPreview" class="stock-entry-preview"></div>
  <button type="button" class="primary" id="mkAdd" style="width:100%">＋ Colocar no carrinho</button></div>
  <h3 style="margin:14px 0 6px">Carrinho</h3><div id="mkCartBox"></div>
- <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="mkFinish">✔ Dar entrada no estoque</button></div>
+ <div class="actions" style="margin-top:12px"><button type="button" class="primary" id="mkFinish">✔ Atualizar preços dos ingredientes</button></div>
  <button type="button" class="secondary" id="mkClear" style="width:100%;margin-top:8px;color:#ff6b6b">Esvaziar carrinho</button></div>`);
  const hint=()=>{const g=mkFind($("mkName").value),sel=$("mkUnit"),cur=sel.value;
-  if(g){const dflt=PR_UNITS[g.lastUnit]&&PR_UNITS[g.lastUnit].base===g.base?g.lastUnit:g.base;const keep=PR_UNITS[cur]&&PR_UNITS[cur].base===g.base?cur:dflt;sel.innerHTML=prUnitOpts(g.base,keep);$("mkHint").innerHTML=`✔ Já cadastrado • custo atual ${prCostLabel(g)} • estoque ${prFmtQty(g.base,g.stock)}`;$("mkHint").style.color="#35c76f"}
-  else{const keep=cur||"kg";if(sel.options.length<6)sel.innerHTML=prUnitOpts(null,keep);$("mkHint").textContent=$("mkName").value.trim()?"Novo produto: será cadastrado ao dar entrada.":"";$("mkHint").style.color="#f5b324"}
+  if(g){const dflt=PR_UNITS[g.lastUnit]&&PR_UNITS[g.lastUnit].base===g.base?g.lastUnit:g.base;const keep=PR_UNITS[cur]&&PR_UNITS[cur].base===g.base?cur:dflt;sel.innerHTML=prUnitOpts(g.base,keep);$("mkHint").innerHTML=`✔ Já cadastrado • preço atual ${prCostLabel(g)}`;$("mkHint").style.color="#35c76f"}
+  else{const keep=cur||"kg";if(sel.options.length<6)sel.innerHTML=prUnitOpts(null,keep);$("mkHint").textContent=$("mkName").value.trim()?"Novo ingrediente: será cadastrado ao finalizar.":"";$("mkHint").style.color="#f5b324"}
   const q=numBR($("mkQty").value),p=numBR($("mkPrice").value),u=PR_UNITS[sel.value];
   $("mkPreview").textContent=q>0&&p>0&&u?`Custo: ${prCostLabel({base:u.base,costPerBase:p/(q*u.f)})}`:"O preço por kg/litro/unidade aparece aqui."};
  ["mkName","mkQty","mkPrice","mkUnit"].forEach(i=>$(i).addEventListener("input",hint));hint();
@@ -3822,22 +3802,22 @@ async function mkFinish(){
  const store=($("mkStore").value||"").trim(),groups=new Map();
  for(const it of mkCart){const k=mkNorm(it.name),u=PR_UNITS[it.unit],g=groups.get(k)||{name:it.name.trim(),base:u.base,qb:0,price:0,last:it};g.qb+=it.qty*u.f;g.price+=it.price;g.last=it;groups.set(k,g)}
  const nNew=[...groups.values()].filter(g=>!mkFind(g.name)).length,total=mkCart.reduce((a,x)=>a+x.price,0);
- if(!confirm(`Dar entrada em ${groups.size} produto(s) (${nNew} novo[s] a cadastrar)?\nTotal: ${money(total)}`))return;
+ if(!confirm(`Atualizar o preço de ${groups.size} ingrediente(s) (${nNew} novo[s] a cadastrar)?\nTotal do carrinho: ${money(total)}`))return;
  const btn=$("mkFinish");btn.disabled=true;
  try{
   await runTransaction(db,async tx=>{
    const reads=[];for(const g of groups.values()){const ex=mkFind(g.name);reads.push({g,ex,snap:ex?await tx.get(doc(col("ingredients"),ex.id)):null})}
    const at=new Date().toISOString();
    for(const {g,ex,snap} of reads){
-    const h={at,price:prR2(g.price),qty:g.last.qty,unit:g.last.unit,kind:"compra",store};
-    if(ex&&snap.exists()){const f=snap.data();if(f.base!==g.base)throw new Error("Medida diferente do cadastro em "+g.name);const st=Math.max(0,numBR(f.stock)),ncpb=st>0?(st*numBR(f.costPerBase)+g.price)/(st+g.qb):g.price/g.qb;
-     tx.update(doc(col("ingredients"),ex.id),{stock:numBR(f.stock)+g.qb,costPerBase:ncpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),history:(f.history||[]).concat([{...h,costPerBase:ncpb}]).slice(-60)})}
-    else{const cpb=g.price/g.qb;tx.set(doc(col("ingredients")),{name:g.name,base:g.base,costPerBase:cpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),stock:g.qb,minStock:0,history:[{...h,costPerBase:cpb}],createdByUid:uid,createdAt:serverTimestamp()})}
+    const cpb=g.price/g.qb,h={at,price:prR2(g.price),qty:g.last.qty,unit:g.last.unit,kind:"compra",store,costPerBase:cpb};
+    if(ex&&snap.exists()){const f=snap.data();if(f.base!==g.base)throw new Error("Medida diferente do cadastro em "+g.name);
+     tx.update(doc(col("ingredients"),ex.id),{costPerBase:cpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),history:(f.history||[]).concat([h]).slice(-60)})}
+    else{tx.set(doc(col("ingredients")),{name:g.name,base:g.base,costPerBase:cpb,lastQty:g.last.qty,lastUnit:g.last.unit,lastPrice:prR2(g.last.price),history:[h],createdByUid:uid,createdAt:serverTimestamp()})}
    }
   });
-  await logAction("Compra no mercado",`${groups.size} produto(s) • ${money(total)}${store?" • "+store:""}`);
-  mkCart=[];mkSave();closeModal();prTab="ings";render();toast("Compra registrada! Estoque atualizado.");
- }catch(e){console.error(e);toast("Não foi possível dar entrada. "+(e.code==="permission-denied"?"Falta liberar 'ingredients' nas regras do Firebase.":(e.message||"Verifique a conexão.")));btn.disabled=false}
+  await logAction("Compra no mercado",`${groups.size} ingrediente(s) • ${money(total)}${store?" • "+store:""}`);
+  mkCart=[];mkSave();closeModal();prTab="ings";render();toast("Preços atualizados! As receitas já recalcularam.");
+ }catch(e){console.error(e);toast("Não foi possível atualizar. "+(e.code==="permission-denied"?"Falta liberar 'ingredients' nas regras do Firebase.":(e.message||"Verifique a conexão.")));btn.disabled=false}
 }
 
 /* ---------- Receitas ---------- */
@@ -3896,8 +3876,8 @@ function prOpenStart(){
  openModal("Iniciar produção",`<div class="form"><div class="field"><label>O que vai produzir?</label><select id="prsRec">${recs.map(r=>`<option value="${r.id}">${esc(r.emoji||"🍰")} ${esc(r.name)}</option>`).join("")}</select></div>
  <div class="field"><label>Quantas receitas inteiras?</label><div style="display:grid;grid-template-columns:56px 1fr 56px;gap:8px"><button type="button" class="secondary" id="prsMinus">−</button><input id="prsN" inputmode="numeric" value="1" style="text-align:center;font-size:20px;font-weight:800"><button type="button" class="secondary" id="prsPlus">+</button></div></div>
  <div id="prsInfo"></div><div class="actions"><button type="button" class="primary" id="prsGo">▶ Iniciar agora</button></div></div>`);
- const info=()=>{const r=prRec($("prsRec").value);if(!r)return;const n=Math.max(1,Math.floor(numBR($("prsN").value))||1),pl=prPlan(r,n),sh=pl.need.filter(x=>x.short);
-  $("prsInfo").innerHTML=`<div class="stock-entry-card"><small style="color:var(--muted)">Vai render</small><div style="font-size:26px;font-weight:900">${prN(pl.units,0)} unidades</div><small>Ingredientes: ${money(pl.ingCost)}</small></div><div style="margin:8px 0;font-size:13px">${pl.need.map(x=>`<div style="display:flex;justify-content:space-between;color:${x.short?"#ff6b6b":"inherit"}"><span>${esc(x.name)}</span><span>${prFmtQty(x.base,x.qty)} <small>(tem ${prFmtQty(x.base,x.have)})</small></span></div>`).join("")}</div>${sh.length?`<div class="stock-entry-preview" style="color:#ff6b6b">⚠ Estoque insuficiente de ${esc(sh.map(x=>x.name).join(", "))}. Você pode iniciar assim mesmo e acertar o estoque depois.</div>`:""}`};
+ const info=()=>{const r=prRec($("prsRec").value);if(!r)return;const n=Math.max(1,Math.floor(numBR($("prsN").value))||1),pl=prPlan(r,n);
+  $("prsInfo").innerHTML=`<div class="stock-entry-card"><small style="color:var(--muted)">Vai render</small><div style="font-size:26px;font-weight:900">${prN(pl.units,0)} unidades</div><small>Ingredientes: ${money(pl.ingCost)}</small></div><div style="margin:8px 0;font-size:13px">${pl.need.map(x=>`<div style="display:flex;justify-content:space-between;"><span>${esc(x.name)}</span><span>${prFmtQty(x.base,x.qty)} <small>(${money(x.cost)})</small></span></div>`).join("")}</div>`};
  $("prsRec").onchange=info;$("prsN").oninput=info;$("prsMinus").onclick=()=>{$("prsN").value=Math.max(1,(Math.floor(numBR($("prsN").value))||1)-1);info()};$("prsPlus").onclick=()=>{$("prsN").value=(Math.floor(numBR($("prsN").value))||1)+1;info()};info();
  $("prsGo").onclick=async()=>{const r=prRec($("prsRec").value),n=Math.max(1,Math.floor(numBR($("prsN").value))||1),btn=$("prsGo");if(!r)return;btn.disabled=true;
   try{await addDoc(col("productions"),{status:"running",recipeId:r.id,recipeName:r.name,batches:n,snap:prSnap(r),startedMs:Date.now(),createdByUid:uid,createdByName:currentUserName||"",createdAt:serverTimestamp()});closeModal();prTab="prod";toast("Produção iniciada. Cronômetro rodando!")}
@@ -3913,9 +3893,9 @@ function prOpenFinish(pid){
  openModal("Concluir produção",`<div class="form"><div class="stock-entry-card" style="text-align:center"><small style="color:var(--muted)">${esc(p.recipeName)} • tempo de produção</small><div data-pr-start="${p.startedMs}" style="font-size:40px;font-weight:900;color:#f7c948;font-variant-numeric:tabular-nums">${prClock((Date.now()-p.startedMs)/1000)}</div></div>
  <div class="field"><label>Quantas unidades saíram de verdade?</label><input id="prfUnits" inputmode="decimal" value="${exp}"><small style="color:var(--muted)">Esperado pela receita: ${prN(exp,0)}. Ajuste se perdeu ou sobrou.</small></div>
  <div class="field"><label>Observação (opcional)</label><input id="prfNote" placeholder="Ex.: massa ficou ótima"></div><div id="prfInfo"></div>
- <div class="actions"><button type="button" class="primary" id="prfGo">✔ Concluir e dar entrada no estoque</button></div></div>`);
+ <div class="actions"><button type="button" class="primary" id="prfGo">✔ Concluir produção</button></div></div>`);
  const info=()=>{const u=numBR($("prfUnits").value),secs=(Date.now()-p.startedMs)/1000,c=prFinishCalc(p,u,secs),prod=p.snap.productId&&(data.products||[]).find(x=>x.id===p.snap.productId);
-  $("prfInfo").innerHTML=`<div class="stock-entry-card"><div style="display:grid;gap:3px;font-size:13px"><div style="display:flex;justify-content:space-between"><span>Ingredientes</span><b>${money(c.pl.ingCost)}</b></div><div style="display:flex;justify-content:space-between"><span>Mão de obra (${prDur(secs)})</span><b>${money(c.labor)}</b></div><div style="display:flex;justify-content:space-between"><span>Gás/luz/outros</span><b>${money(c.extra)}</b></div><div style="display:flex;justify-content:space-between"><span>Embalagem</span><b>${money(c.pack)}</b></div><div style="display:flex;justify-content:space-between;font-size:15px;margin-top:4px"><span>Total</span><b>${money(c.total)}</b></div></div><div style="margin-top:8px;font-size:20px;font-weight:900;color:var(--primary)">${money(c.unit)} por unidade</div></div><small style="color:var(--muted);display:block;margin-top:6px">${prod?`Entram ${prN(u,0)} un no estoque de “${esc(prod.name)}” e o custo do produto é atualizado (média ponderada).`:"Esta receita não está ligada a um produto: só os ingredientes serão descontados do estoque."}</small>`};
+  $("prfInfo").innerHTML=`<div class="stock-entry-card"><div style="display:grid;gap:3px;font-size:13px"><div style="display:flex;justify-content:space-between"><span>Ingredientes</span><b>${money(c.pl.ingCost)}</b></div><div style="display:flex;justify-content:space-between"><span>Mão de obra (${prDur(secs)})</span><b>${money(c.labor)}</b></div><div style="display:flex;justify-content:space-between"><span>Gás/luz/outros</span><b>${money(c.extra)}</b></div><div style="display:flex;justify-content:space-between"><span>Embalagem</span><b>${money(c.pack)}</b></div><div style="display:flex;justify-content:space-between;font-size:15px;margin-top:4px"><span>Total</span><b>${money(c.total)}</b></div></div><div style="margin-top:8px;font-size:20px;font-weight:900;color:var(--primary)">${money(c.unit)} por unidade</div></div><small style="color:var(--muted);display:block;margin-top:6px">${prod?`Entram ${prN(u,0)} un no estoque de “${esc(prod.name)}” e o custo do produto é atualizado (média ponderada).`:"Esta receita não está ligada a um produto: serve só para registrar o tempo e o custo."}</small>`};
  $("prfUnits").oninput=info;info();
  $("prfGo").onclick=()=>prFinish(pid);
 }
@@ -3929,7 +3909,6 @@ async function prFinish(pid){
   await runTransaction(db,async tx=>{
    const ps=await tx.get(prRef);if(!ps.exists()||ps.data().status!=="running")throw new Error("Esta produção já foi concluída.");
    let pf=null;if(prodRef){const s=await tx.get(prodRef);if(s.exists())pf=s.data()}
-   consumed.forEach(n=>{if(prIng(n.ingId))tx.update(doc(col("ingredients"),n.ingId),{stock:increment(-n.qty)})});
    let stockAdded=0;
    if(pf){const st=Math.max(0,numBR(pf.stock)),cost=numBR(pf.cost),ns=st+units,avg=ns>0?(st*cost+units*c.unit)/ns:c.unit;prodName=pf.name;stockAdded=units;tx.update(prodRef,{stock:numBR(pf.stock)+units,cost:prR4(avg),priceHistory:GBhist(pf,numBR(pf.price||0),prR4(avg),"produção")})}
    tx.update(prRef,{status:"done",endedMs:endMs,durationSec:secs,actualUnits:units,expectedUnits:c.pl.units,note,consumed,ingredientCost:prR2(c.pl.ingCost),laborCost:prR2(c.labor),extraCost:prR2(c.extra),packCost:prR2(c.pack),totalCost:prR2(c.total),unitCost:prR4(c.unit),stockAdded});
@@ -3944,23 +3923,22 @@ function prOpenDone(id){
  <h3 style="margin:12px 0 6px">Custos</h3>${(x.consumed||[]).map(n=>{const g=prIng(n.ingId);return `<div class="item" style="margin-bottom:6px"><div class="item-main"><b>${esc(n.name)}</b><small>${prFmtQty(g?g.base:"un",n.qty)}</small></div><b>${money(n.cost)}</b></div>`}).join("")}
  <div style="display:grid;gap:4px;font-size:14px;margin-top:8px"><div style="display:flex;justify-content:space-between"><span>Mão de obra</span><b>${money(x.laborCost)}</b></div><div style="display:flex;justify-content:space-between"><span>Gás/luz/outros</span><b>${money(x.extraCost)}</b></div><div style="display:flex;justify-content:space-between"><span>Embalagem</span><b>${money(x.packCost)}</b></div><div style="display:flex;justify-content:space-between;font-size:16px"><span>Total</span><b>${money(x.totalCost)}</b></div><div style="display:flex;justify-content:space-between;font-size:16px;color:var(--primary)"><span>Custo por unidade</span><b>${money(x.unitCost)}</b></div></div>
  ${x.note?`<p style="color:var(--muted)">“${esc(x.note)}”</p>`:""}
- <button type="button" class="secondary" id="prdDel" style="width:100%;margin-top:14px;color:#ff6b6b">Excluir esta produção</button><small style="color:var(--muted);display:block;margin-top:6px">Ao excluir, os ingredientes voltam ao estoque e as unidades saem do estoque do produto.</small></div>`);
+ <button type="button" class="secondary" id="prdDel" style="width:100%;margin-top:14px;color:#ff6b6b">Excluir esta produção</button><small style="color:var(--muted);display:block;margin-top:6px">Ao excluir, as unidades saem do estoque do produto (se a receita estava ligada a um).</small></div>`);
  $("prdDel").onclick=()=>prDeleteProduction(id);
 }
 async function prDeleteProduction(id){
  const x=(data.productions||[]).find(y=>y.id===id);if(!x)return;
  const running=x.status==="running";
- if(!confirm(running?`Cancelar a produção de “${x.recipeName}”? O tempo é descartado e nada muda no estoque.`:`Excluir esta produção de “${x.recipeName}”?\n\nOs ingredientes voltam ao estoque e as ${prN(x.actualUnits,0)} unidades saem do estoque do produto.`))return;
+ if(!confirm(running?`Cancelar a produção de “${x.recipeName}”? O tempo é descartado e nada muda no estoque.`:`Excluir esta produção de “${x.recipeName}”?\n\nAs ${prN(x.actualUnits,0)} unidades saem do estoque do produto.`))return;
  try{
   const prRef=doc(col("productions"),id),prodId=x.snap?.productId;
   if(running){await deleteDoc(prRef)}
   else await runTransaction(db,async tx=>{
    let pf=null;const prodRef=prodId?doc(col("products"),prodId):null;if(prodRef&&numBR(x.stockAdded)>0){const s=await tx.get(prodRef);if(s.exists())pf=s.data()}
-   (x.consumed||[]).forEach(n=>{if(prIng(n.ingId))tx.update(doc(col("ingredients"),n.ingId),{stock:increment(n.qty)})});
    if(pf)tx.update(prodRef,{stock:Math.max(0,numBR(pf.stock)-numBR(x.stockAdded))});
    tx.delete(prRef);
   });
-  closeModal();toast(running?"Produção cancelada.":"Produção excluída e estoque ajustado.");
+  closeModal();toast(running?"Produção cancelada.":"Produção excluída.");
  }catch(e){console.error(e);toast("Não foi possível excluir. Verifique a conexão.")}
 }
 
@@ -3981,35 +3959,96 @@ function gbClientPicker(box,list,initialId,onChange){
  draw();return api;
 }
 
-/* ===== Vendas antigas (avulsas): lançamento retroativo, sem produto cadastrado e sem mexer no estoque ===== */
-let lgItems=[],lgSellerKey="me";
+/* ===== Vendas antigas (avulsas) V4.9.6: lançamento retroativo rápido, sem produto cadastrado e sem mexer no estoque ===== */
+let lgItems=[],lgDone={n:0,total:0};
+const lgN=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").trim().toLowerCase();
+const lgBlank=()=>({name:"",qty:"1",price:"",cost:"",auto:false});
+const lgFmt=v=>String(Math.round((Number(v)||0)*100)/100).replace(".",",");
 function lgIso(d){const x=d||new Date();return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`}
+function lgDateBar(id){return `<div data-lgdate="${id}" style="display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 4px">${[["Hoje",0],["Ontem",1],["Anteontem",2]].map(([l,n])=>`<button type="button" class="secondary" data-lgago="${n}" style="padding:7px 12px;font-size:13px">${l}</button>`).join("")}</div><small id="${id}Lbl" style="color:var(--muted);display:block;margin-bottom:10px"></small>`}
+function lgBindDate(root,id){
+ const inp=$(id),lbl=$(id+"Lbl"),bar=root.querySelector(`[data-lgdate="${id}"]`);if(!inp||!bar)return;
+ const dayOf=n=>{const t=new Date();t.setDate(t.getDate()-Number(n));return lgIso(t)};
+ const paint=()=>{const v=inp.value;if(!v){lbl.textContent="";return}const [y,m,d]=v.split("-").map(Number);const tx=new Date(y,m-1,d).toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"});lbl.textContent=tx.charAt(0).toUpperCase()+tx.slice(1);bar.querySelectorAll("[data-lgago]").forEach(b=>{const on=dayOf(b.dataset.lgago)===v;b.classList.toggle("primary",on);b.classList.toggle("secondary",!on)})};
+ bar.addEventListener("click",e=>{const b=e.target.closest("[data-lgago]");if(!b)return;inp.value=dayOf(b.dataset.lgago);paint()});
+ inp.addEventListener("input",paint);inp.addEventListener("change",paint);paint();
+}
+/* nomes já usados (e último preço) para autocompletar */
+function lgKnownFrom(products,rows){
+ const m=new Map(),cnt=new Map();
+ (products||[]).forEach(p=>{if(p.name&&isProductActive(p))m.set(lgN(p.name),{name:p.name,price:numBR(p.price),cost:numBR(p.cost)})});
+ rows.forEach(s=>(s.items||[]).forEach(i=>{if(!i.avulso||!i.name)return;const k=lgN(i.name);m.set(k,{name:i.name,price:numBR(i.price),cost:numBR(i.cost)});cnt.set(k,(cnt.get(k)||0)+1)}));
+ return {m,top:[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k])=>m.get(k))};
+}
+function lgKnown(){return lgKnownFrom(data.products,(data.sales||[]).filter(s=>s.legacy||(s.items||[]).some(i=>i.avulso)).slice().sort((a,b)=>(dt(a.createdAt)?.getTime()||0)-(dt(b.createdAt)?.getTime()||0)))}
+async function lgDeleteSale(s){
+ const when=dt(s.createdAt);
+ if(!confirm(`Excluir a venda de ${s.clientName||"cliente"} (${money(s.total)}${when?" em "+when.toLocaleDateString("pt-BR"):""})?\n\nO pagamento ligado a ela também sai e o saldo do cliente é corrigido.`))return false;
+ try{
+  await deleteDoc(doc(col("sales"),s.id));
+  const ps=await getDocs(col("payments"));await Promise.all(ps.docs.filter(d=>d.data()?.saleId===s.id).map(d=>deleteDoc(d.ref)));
+  try{const rqs=await getDocs(collection(db,"sellerRequests"));await Promise.all(rqs.docs.filter(d=>d.data()?.saleId===s.id).map(d=>deleteDoc(d.ref)))}catch(e){console.error(e)}
+  await logAction("Venda antiga excluída",`${s.clientName||"Cliente"} • ${money(s.total)}`);toast("Venda excluída.");return true;
+ }catch(e){console.error(e);toast("Não foi possível excluir. Verifique a conexão.");return false}
+}
 function openLegacySales(keep){
- const clients=(data.clients||[]).filter(c=>isClientActive(c)).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
- const k=keep||{};lgItems=[{name:"",qty:"1",price:"",cost:""}];
+ const clients=(data.clients||[]).filter(c=>isClientActive(c)).map(c=>({id:c.id,name:c.name,phone:c.phone})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"));
+ const k=keep||{},KN=lgKnown();lgItems=[lgBlank()];lgDone={n:0,total:0};
  openModal("Lançar vendas antigas",`<div class="form">
- <div class="stock-entry-preview" style="color:#f5b324;margin-bottom:10px">Opção temporária para passar o caderno/WhatsApp para o sistema. A venda entra com a data escolhida, no saldo do cliente e nos relatórios. <b>Não mexe no estoque e não gera comissão.</b></div>
+ <div class="stock-entry-preview" style="color:#f5b324;margin-bottom:10px">Temporário, para passar o caderno/WhatsApp. Entra com a data escolhida, no saldo do cliente e nos relatórios. <b>Não mexe no estoque e não gera comissão.</b></div>
  <div class="row"><div class="field"><label>Data da venda</label><input type="date" id="lgDate" value="${k.date||lgIso()}" max="${lgIso()}"></div><div class="field"><label>Quem vendeu</label><select id="lgSeller"><option value="me">Eu</option>${Object.values(SELLERS).map(sl=>`<option value="${sl.id}" ${k.seller===sl.id?"selected":""}>${esc(sl.name)}</option>`).join("")}</select></div></div>
- <div id="lgClientBox"></div><div class="field" id="lgPhoneWrap" style="display:none"><label>WhatsApp do cliente novo (opcional)</label><input id="lgNewPhone" inputmode="tel"></div>
- <h3 style="margin:8px 0 6px">O que foi vendido</h3><div id="lgItemsBox"></div><button type="button" class="secondary" id="lgAddItem" style="width:100%;margin-bottom:12px">＋ Outro item</button><div id="lgTotal"></div>
- <div class="row"><div class="field"><label>Quanto já pagou? (R$)</label><input id="lgPaid" inputmode="decimal" placeholder="0 = fiado (fica devendo)"></div><div class="field"><label>Forma de pagamento</label><select id="lgMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div>
- <div class="actions"><button type="button" class="primary" id="lgSave">Salvar venda</button></div><small style="color:var(--muted);display:block;margin-top:8px">Depois de salvar, o formulário abre de novo com a mesma data e vendedor para a próxima venda.</small></div>`);
- const draw=()=>{$("lgItemsBox").innerHTML=lgItems.map((it,i)=>`<div class="item" style="display:grid;gap:8px;margin-bottom:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="name" data-i="${i}" placeholder="O que vendeu? Ex.: Pastel" value="${esc(it.name)}" list="lgNames"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="qty" data-i="${i}" inputmode="decimal" placeholder="Quantidade" value="${esc(it.qty)}"></div><div class="field" style="margin:0;min-width:0"><input data-lg="price" data-i="${i}" inputmode="decimal" placeholder="Valor un. (R$)" value="${esc(it.price)}"></div></div><div style="display:grid;grid-template-columns:1fr auto;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="cost" data-i="${i}" inputmode="decimal" placeholder="Custo un. (opcional)" value="${esc(it.cost)}"></div><button type="button" class="secondary" data-lgdel="${i}" aria-label="Remover">🗑</button></div></div>`).join("")+`<datalist id="lgNames">${[...new Set([...(data.products||[]).map(p=>p.name),...lgNamesUsed()])].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`};
+ ${lgDateBar("lgDate")}
+ <div id="lgClientBox"></div><div id="lgBal" style="margin:-6px 0 10px"></div><div class="field" id="lgPhoneWrap" style="display:none"><label>WhatsApp do cliente novo (opcional)</label><input id="lgNewPhone" inputmode="tel"></div>
+ <h3 style="margin:8px 0 6px">O que foi vendido</h3>
+ ${KN.top.length?`<small style="color:var(--muted);display:block;margin-bottom:6px">Toque para adicionar já com o último preço:</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${KN.top.map((t,i)=>`<button type="button" class="secondary" data-lgtop="${i}" style="padding:7px 12px;font-size:13px">${esc(t.name)} · ${money(t.price)}</button>`).join("")}</div>`:""}
+ <div id="lgItemsBox"></div><button type="button" class="secondary" id="lgAddItem" style="width:100%;margin-bottom:12px">＋ Outro item</button><div id="lgTotal"></div>
+ <div class="row"><div class="field"><label>Quanto já pagou? (R$)</label><input id="lgPaid" inputmode="decimal" placeholder="0 = fiado"></div><div class="field"><label>Forma de pagamento</label><select id="lgMethod"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-2px 0 12px"><button type="button" class="secondary" id="lgPayAll">✔ Pagou tudo</button><button type="button" class="secondary" id="lgPayNone">Fiado (nada)</button></div>
+ <div class="actions"><button type="button" class="primary" id="lgSave">Salvar e lançar a próxima</button></div>
+ <div id="lgSess" style="margin-top:10px"></div><div id="lgRecent"></div></div>`);
+ const root=$("modalRoot").querySelector(".modal");lgBindDate(root,"lgDate");
+ const draw=()=>{$("lgItemsBox").innerHTML=lgItems.map((it,i)=>`<div class="item" style="display:grid;gap:8px;margin-bottom:8px;min-width:0">
+  <div style="display:grid;grid-template-columns:1fr auto;gap:8px;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="name" data-i="${i}" placeholder="O que vendeu? Ex.: Pastel" value="${esc(it.name)}" list="lgNames" autocomplete="off"></div><button type="button" class="secondary" data-lgdel="${i}" aria-label="Remover item">🗑</button></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0"><div style="display:grid;grid-template-columns:42px 1fr 42px;gap:4px;min-width:0"><button type="button" class="secondary" data-lgq="-1" data-i="${i}" aria-label="Menos" style="padding:0;font-size:20px">−</button><input data-lg="qty" data-i="${i}" inputmode="decimal" value="${esc(it.qty)}" style="text-align:center;min-width:0"><button type="button" class="secondary" data-lgq="1" data-i="${i}" aria-label="Mais" style="padding:0;font-size:20px">＋</button></div><div class="field" style="margin:0;min-width:0"><input data-lg="price" data-i="${i}" inputmode="decimal" placeholder="Valor un. (R$)" value="${esc(it.price)}"></div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;min-width:0"><div class="field" style="margin:0;min-width:0"><input data-lg="cost" data-i="${i}" inputmode="decimal" placeholder="Custo un. (opc.)" value="${esc(it.cost)}"></div><b data-lgsub="${i}" style="text-align:right;font-size:16px"></b></div></div>`).join("")+`<datalist id="lgNames">${[...KN.m.values()].map(n=>`<option value="${esc(n.name)}">`).join("")}</datalist>`};
  const total=()=>lgItems.reduce((a,it)=>a+numBR(it.qty)*numBR(it.price),0);
- const tot=()=>{const t=Math.round(total()*100)/100,p=numBR($("lgPaid").value);$("lgTotal").innerHTML=`<div class="stock-entry-card" style="margin-bottom:10px"><small style="color:var(--muted)">Total da venda</small><div style="font-size:26px;font-weight:900;color:var(--primary)">${money(t)}</div><small>${t>0?(p>=t-0.009?"Pago":`Fica devendo ${money(Math.max(0,t-p))}`):""}</small></div>`};
- draw();tot();
- const root=$("modalRoot").querySelector(".modal");
- root.addEventListener("input",e=>{const t=e.target;if(t.dataset.lg){lgItems[+t.dataset.i][t.dataset.lg]=t.value;tot()}else if(t.id==="lgPaid")tot()});
- root.addEventListener("click",e=>{const d=e.target.closest("[data-lgdel]");if(d){lgItems.splice(+d.dataset.lgdel,1);if(!lgItems.length)lgItems.push({name:"",qty:"1",price:"",cost:""});draw();tot()}});
- const picker=gbClientPicker($("lgClientBox"),clients,k.client,v=>{$("lgPhoneWrap").style.display=v.isNew?"":"none"});
- $("lgAddItem").onclick=()=>{lgItems.push({name:"",qty:"1",price:"",cost:""});draw()};
+ const tot=()=>{const t=Math.round(total()*100)/100,p=numBR($("lgPaid").value);root.querySelectorAll("[data-lgsub]").forEach(el=>{const it=lgItems[+el.dataset.lgsub];el.textContent=it&&numBR(it.price)>0?money(numBR(it.qty)*numBR(it.price)):""});$("lgTotal").innerHTML=`<div class="stock-entry-card" style="margin-bottom:10px"><small style="color:var(--muted)">Total da venda</small><div style="font-size:26px;font-weight:900;color:var(--primary)">${money(t)}</div><small>${t>0?(p>=t-0.009?"Pago":`Fica devendo ${money(Math.max(0,t-p))}`):""}</small></div>`};
+ const sess=()=>{$("lgSess").innerHTML=lgDone.n?`<div class="stock-entry-preview" style="color:#35c76f">✔ ${lgDone.n} venda(s) lançada(s) agora, somando ${money(lgDone.total)}</div>`:""};
+ const recent=()=>{const el=$("lgRecent");if(!el){window.__lgRefresh=null;return}
+  const rows=(data.sales||[]).filter(s=>s.legacy).sort((a,b)=>(dt(b.launchedAt||b.createdAt)?.getTime()||0)-(dt(a.launchedAt||a.createdAt)?.getTime()||0)).slice(0,8);
+  el.innerHTML=rows.length?`<h3 style="margin:16px 0 6px">Últimas lançadas</h3>${rows.map(s=>{const d=dt(s.createdAt),pd=numBR(s.paid)>=numBR(s.total)-0.009;return `<div class="item" style="margin-bottom:6px;min-width:0"><div class="item-main" style="min-width:0"><b>${esc(s.clientName||"Cliente")}</b><small style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${d?d.toLocaleDateString("pt-BR"):""} • ${esc((s.items||[]).map(i=>`${i.name} x${i.qty}`).join(", "))}</small></div><div style="text-align:right"><b>${money(s.total)}</b><small style="display:block;color:${pd?"#35c76f":"#f5b324"}">${pd?"pago":"fiado"}</small></div><button type="button" class="secondary" data-lgrm="${s.id}" aria-label="Excluir venda" style="padding:8px 10px">🗑</button></div>`}).join("")}`:""};
+ window.__lgRefresh=recent;
+ draw();tot();sess();recent();
+ const addBlank=()=>{lgItems.push(lgBlank());draw();tot();const n=root.querySelectorAll('[data-lg=name]');n[n.length-1]?.focus()};
+ root.addEventListener("input",e=>{const t=e.target;
+  if(t.dataset.lg){const i=+t.dataset.i,it=lgItems[i];if(!it)return;it[t.dataset.lg]=t.value;
+   if(t.dataset.lg==="name"){const kn=KN.m.get(lgN(t.value));
+    if(kn&&kn.price>0&&(!numBR(it.price)||it.auto)){it.price=lgFmt(kn.price);it.cost=kn.cost>0?lgFmt(kn.cost):"";it.auto=true;root.querySelector(`[data-lg=price][data-i="${i}"]`).value=it.price;root.querySelector(`[data-lg=cost][data-i="${i}"]`).value=it.cost}
+    else if(!kn&&it.auto){it.price="";it.cost="";it.auto=false;root.querySelector(`[data-lg=price][data-i="${i}"]`).value="";root.querySelector(`[data-lg=cost][data-i="${i}"]`).value=""}}
+   else if(t.dataset.lg==="price"||t.dataset.lg==="cost")it.auto=false;
+   tot()}else if(t.id==="lgPaid")tot()});
+ root.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||!t.dataset||!t.dataset.lg)return;e.preventDefault();const i=+t.dataset.i;if(t.dataset.lg==="name"||t.dataset.lg==="qty"){root.querySelector(`[data-lg=price][data-i="${i}"]`)?.focus();return}if(i>=lgItems.length-1)addBlank();else root.querySelector(`[data-lg=name][data-i="${i+1}"]`)?.focus()});
+ root.addEventListener("click",async e=>{
+  const d=e.target.closest("[data-lgdel]"),q=e.target.closest("[data-lgq]"),tp=e.target.closest("[data-lgtop]"),rm=e.target.closest("[data-lgrm]");
+  if(d){lgItems.splice(+d.dataset.lgdel,1);if(!lgItems.length)lgItems.push(lgBlank());draw();tot()}
+  if(q){const it=lgItems[+q.dataset.i];if(it){it.qty=lgFmt(Math.max(1,(numBR(it.qty)||0)+Number(q.dataset.lgq)));root.querySelector(`[data-lg=qty][data-i="${q.dataset.i}"]`).value=it.qty;tot()}}
+  if(tp){const kn=KN.top[+tp.dataset.lgtop];if(kn){const last=lgItems[lgItems.length-1],row={name:kn.name,qty:"1",price:kn.price>0?lgFmt(kn.price):"",cost:kn.cost>0?lgFmt(kn.cost):"",auto:true};if(last&&!last.name.trim()&&!numBR(last.price))lgItems[lgItems.length-1]=row;else lgItems.push(row);draw();tot()}}
+  if(rm){const s=(data.sales||[]).find(x=>x.id===rm.dataset.lgrm);if(s&&await lgDeleteSale(s)){setTimeout(recent,500)}}
+ });
+ $("lgPayAll").onclick=()=>{$("lgPaid").value=lgFmt(total());tot()};$("lgPayNone").onclick=()=>{$("lgPaid").value="";tot()};
+ const showBal=v=>{const el=$("lgBal");if(!el)return;if(!v.id){el.innerHTML=v.isNew?`<small style="color:#f5b324">Cliente novo: começa com saldo zero.</small>`:"";return}const c=(data.clients||[]).find(x=>x.id===v.id),pend=c?clientPending(c):0;el.innerHTML=`<small>Saldo em aberto de <b>${esc(v.name)}</b> agora: <b style="color:${pend>0.009?"#ff6b6b":"#35c76f"}">${money(pend)}</b></small>`};
+ const onClient=v=>{$("lgPhoneWrap").style.display=v.isNew?"":"none";showBal(v)};
+ let picker=gbClientPicker($("lgClientBox"),clients,k.client,onClient);
+ $("lgAddItem").onclick=addBlank;
  $("lgSave").onclick=async()=>{
   const btn=$("lgSave"),dateStr=$("lgDate").value,items=lgItems.filter(i=>i.name.trim()&&numBR(i.qty)>0&&numBR(i.price)>0).map(i=>({productId:"",name:i.name.trim(),qty:numBR(i.qty),price:Math.round(numBR(i.price)*100)/100,cost:Math.round(numBR(i.cost)*100)/100,avulso:true}));
   if(!dateStr)return toast("Escolha a data da venda.");if(!items.length)return toast("Informe o que foi vendido, a quantidade e o valor.");
   const total=Math.round(items.reduce((a,i)=>a+i.qty*i.price,0)*100)/100,paid=Math.min(total,Math.max(0,Math.round(numBR($("lgPaid").value)*100)/100)),method=paid>0?$("lgMethod").value:"Pendente";
-  const pv=picker.get();if(!pv.name)return toast("Digite o nome do cliente e escolha na lista.");let clientId=pv.id||"__new",clientName=pv.name;btn.disabled=true;
+  const pv=picker.get();if(!pv.name)return toast("Digite o nome do cliente e escolha na lista.");
+  if(pv.id){const dup=(data.sales||[]).find(s=>s.legacy&&s.clientId===pv.id&&Math.abs(numBR(s.total)-total)<0.005&&lgIso(dt(s.createdAt)||new Date(0))===dateStr);if(dup&&!confirm(`Já existe uma venda antiga de ${pv.name} de ${money(total)} nessa mesma data. Lançar de novo mesmo assim?`))return}
+  let clientId=pv.id||"__new",clientName=pv.name,createdNew=false;btn.disabled=true;
   try{
-   if(clientId==="__new"){const name=pv.name;const publicCode=await reserveClientPublicCode();const ref=await addDoc(col("clients"),{name,phone:$("lgNewPhone").value.trim(),photoData:"",status:"normal",publicCode,createdAt:serverTimestamp()});clientId=ref.id;clientName=name}
+   if(clientId==="__new"){const publicCode=await reserveClientPublicCode(),ph=$("lgNewPhone").value.trim();const ref=await addDoc(col("clients"),{name:pv.name,phone:ph,photoData:"",status:"normal",publicCode,createdAt:serverTimestamp()});clientId=ref.id;clientName=pv.name;createdNew=true;clients.push({id:clientId,name:clientName,phone:ph});clients.sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR"))}
    else clientName=(data.clients||[]).find(c=>c.id===clientId)?.name||"Cliente";
    const [y,m,d]=dateStr.split("-").map(Number),when=new Date(y,m-1,d,12,0,0);
    const sk=$("lgSeller").value,sl=Object.values(SELLERS).find(x=>x.id===sk),cfg=sl?gbSellerCfg(sl.id):{};
@@ -4019,8 +4058,12 @@ function openLegacySales(keep){
    await setDoc(saleRef,sale);
    if(paid>0)await addDoc(col("payments"),{saleId:saleRef.id,clientId,clientName,amount:paid,createdByUid:uid,createdByName:currentUserName,createdAt:when,method,legacy:true});
    await logAction("Venda antiga lançada",`${clientName} • ${money(total)} • ${dateStr} • ${items.map(i=>`${i.name} x${i.qty}`).join(", ")}`);
-   toast(`Venda de ${money(total)} lançada em ${new Date(when).toLocaleDateString("pt-BR")}!`);
-   openLegacySales({date:dateStr,seller:sk==="me"?"":sk,client:clientId});
+   lgDone.n++;lgDone.total=Math.round((lgDone.total+total)*100)/100;
+   lgItems=[lgBlank()];draw();tot();$("lgPaid").value="";tot();sess();
+   if(createdNew){picker=gbClientPicker($("lgClientBox"),clients,clientId,onClient);$("lgNewPhone").value=""}
+   setTimeout(()=>{recent();showBal(picker.get())},700);
+   toast(`Venda de ${money(total)} lançada em ${when.toLocaleDateString("pt-BR")}!`);
+   btn.disabled=false;root.querySelector("[data-lg=name]")?.focus();
   }catch(e){console.error(e);toast("Não foi possível lançar. "+(e.code==="permission-denied"?"Sem permissão nas regras do Firebase.":"Verifique a conexão."));btn.disabled=false}
  };
 }
